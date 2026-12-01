@@ -406,7 +406,7 @@ export class Bridge {
     this.db.put("task", task);
     job.taskId = id;
     this.save(job);
-    await this.agents.ensure(
+    const executionDirectory = await this.agents.ensure(
       task.agentId,
       cwd,
       task.title,
@@ -414,6 +414,10 @@ export class Bridge {
       job.route,
       job.dispatcherId,
     );
+    if (executionDirectory) {
+      task.cwd = executionDirectory;
+      this.db.put("task", task);
+    }
   }
 
   private async watchTask(job: Job): Promise<void> {

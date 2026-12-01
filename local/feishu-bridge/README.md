@@ -6,6 +6,8 @@
 
 使用独立的服务和 SQLite 状态目录，避免改动另一个飞书应用的路由或队列。部署模板在 `deploy/paseo-feishu-direct.service`。配置中启用 `direct` 后，`tasksDirectory` 指向飞书项目的实际目录，`direct.projectName` 是 Paseo 显示名。桥为每个飞书路由创建一个原生 Paseo 工作区，在入口会话内决定是否需要分派。目标项目由入口 `AGENTS.md` 选择，桥只接受 `direct.executionDirectories` 里登记的真实目录。
 
+Git 执行项目可配置 `direct.executionBaseRef`，为每个新任务建立自己的 worktree。桥读取项目根的 `AGENTS.md` 交给执行会话，已关联的旧任务继续使用原会话及工作目录。`direct.executionModeId` 允许为执行会话指定与所用提供商匹配的模式。
+
 入口及执行规则模板分别见 `examples/direct-AGENTS.md` 和 `examples/data-view-AGENTS.md`。如需续接旧任务，可在运行目录内的私有 `direct.handoverFile` 按原飞书路由提供标题、已核验摘要和既有执行会话关联。飞书用户、群策略和机器人凭据配置在服务运行文件里。
 
 Paseo 接话由 `plugin/` 提供。公开消息回到对应飞书原会话，私密消息在同一工作区单独的 Paseo 会话中处理。插件和桥通过 `~/.local/state/paseo-feishu-direct/control.sock` 通信。设置 `PASEO_FEISHU_CLIENT_MODULE` 指向主机部署的 Paseo SDK，以便针对指定回合引导。网页使用仓库的新版资源。

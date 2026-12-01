@@ -1,7 +1,7 @@
 import { DaemonClient } from "@getpaseo/client/internal/daemon-client";
 import { createPaseoApi, type PaseoAgentRunResult } from "@getpaseo/client";
 import { pathToFileURL } from "node:url";
-import type { Config } from "./config.js";
+import { readInstructions, type Config } from "./config.js";
 import { z } from "zod";
 
 export const planSchema = z
@@ -39,7 +39,7 @@ export interface AgentPort {
     role: "dispatcher" | "executor" | "private",
     route: string,
     dispatcherId?: string,
-  ): Promise<void>;
+  ): Promise<string | null | void>;
   send(id: string, text: string, messageId: string, expectedTurnId?: string): Promise<void>;
   wait(id: string, timeoutMs: number): Promise<PaseoAgentRunResult>;
   stop(id: string): Promise<void>;
@@ -73,6 +73,7 @@ export function connectPaseo(config: Config, password?: string) {
   type Role = Parameters<AgentPort["ensure"]>[3];
 
   async function workspaceFor(
+    id: string,
     cwd: string,
     route: string,
     title: string,
@@ -85,12 +86,35 @@ export function connectPaseo(config: Config, password?: string) {
       return api.workspaces.ref(publicWorkspace);
     }
     if (config.direct && role === "dispatcher") return conversationWorkspace(cwd, route, title);
+    if (role === "executor" && config.direct?.executionBaseRef) {
+      return api.workspaces.create({
+        source: {
+          kind: "worktree",
+          cwd,
+          action: "branch-off",
+          baseBranch: config.direct.executionBaseRef,
+          branchName: `feishu/${id}`,
+        },
+        idempotencyKey: `feishu-executor:${id}`,
+        title,
+      });
+    }
     return api.workspaces.open(cwd);
   }
 
-  function agentConfig(role: Role) {
+  function agentConfig(role: Role, cwd: string) {
     const provider = config.provider;
-    if (role === "executor") return { provider, options: config.executorOptions };
+    if (role === "executor") {
+      if (config.direct?.executionBaseRef) {
+        return {
+          provider,
+          options: config.executorOptions,
+          modeId: config.direct.executionModeId,
+          systemPrompt: readInstructions({ tasksDirectory: cwd }),
+        };
+      }
+      return { provider, options: config.executorOptions };
+    }
     const options = config.dispatcherOptions;
     if (role === "private") {
       return {
@@ -120,14 +144,15 @@ export function connectPaseo(config: Config, password?: string) {
             throw new Error("会话仍在归档，请使用 /new");
           }
         }
-        return;
+        return existing.agent.cwd;
       }
-      const workspace = await workspaceFor(cwd, route, title, role, dispatcherId);
-      await workspace.agents.create({
+      const launchConfig = agentConfig(role, cwd);
+      const workspace = await workspaceFor(id, cwd, route, title, role, dispatcherId);
+      const agent = await workspace.agents.create({
         agentId: id,
         idempotencyKey: `feishu:${id}`,
         title: title.slice(0, 120),
-        config: agentConfig(role),
+        config: launchConfig,
         ...(role === "dispatcher"
           ? { outputSchema: z.toJSONSchema(config.direct ? directPlanSchema : planSchema) }
           : {}),
@@ -138,6 +163,7 @@ export function connectPaseo(config: Config, password?: string) {
           ...(dispatcherId ? { "feishu-bridge.dispatcher": dispatcherId } : {}),
         },
       });
+      return agent.cwd;
     },
     async send(id, text, messageId, expectedTurnId) {
       const agent = api.agents.ref(id);

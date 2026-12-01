@@ -21,6 +21,8 @@ export const configSchema = z
       .object({
         projectName: z.string().min(1),
         executionDirectories: z.array(absolutePath).min(1),
+        executionBaseRef: z.string().min(1).optional(),
+        executionModeId: z.string().min(1).optional(),
         handoverFile: absolutePath.optional(),
       })
       .strict()
