@@ -85,9 +85,10 @@ def private_binding(db, public_id):
 def safe_private(snapshot):
     info = snapshot.get("info") or {}
     launch = info.get("launch_request") or {}
+    # mcp_servers lists the gateway's connections, including those unavailable to this session.
     return (info.get("source") == "cli" and launch.get("safe_mode") is True
             and launch.get("toolsets") == [] and info.get("tool_count") == 0
-            and not info.get("mcp_servers"))
+            and info.get("enabled_toolsets") == [] and info.get("tools") == {})
 
 
 async def private_snapshot(gateway, db, public_id, directory=None, route=None):
