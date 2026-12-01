@@ -1,4 +1,4 @@
-"""Publish read-only snapshots from the already running Hermes gateway."""
+"""Synchronize Hermes conversations and admit Paseo input through the local gateway."""
 import asyncio
 import json
 import os
@@ -10,6 +10,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from feishu_activity import FeishuActivity
 from feishu_titles import SenderNames, is_reaction_only, session_origins, workspace_title
+import reply_turns
 
 
 def write_snapshot(directory, name, value):
@@ -46,6 +47,37 @@ def project(rows):
     return items
 
 
+def private_route():
+    from hermes_cli.config import read_raw_config_readonly
+
+    model = read_raw_config_readonly().get("model")
+    # Carry only the built-in route, never API keys or custom endpoints.
+    if (isinstance(model, dict) and model.get("provider") == "openai-codex"
+            and isinstance(model.get("default"), str) and model["default"].strip()):
+        return {"model": model["default"], "provider": model["provider"]}
+    return None
+
+
+async def private_projection(gateway, private_id):
+    snapshot = None
+    if private_id:
+        try:
+            snapshot = await reply_turns.resume(gateway, private_id)
+            if not reply_turns.safe_private(snapshot):
+                await reply_turns.detach(gateway, snapshot)
+                snapshot = None
+        except (GatewayRPCError, reply_turns.ReplyRefused):
+            pass
+    try:
+        items = [{
+            **item, "id": "private-" + item["id"], "scope": "private",
+        } for item in project(snapshot["display_messages"])] if snapshot else []
+        return snapshot, items
+    finally:
+        if snapshot:
+            await reply_turns.detach(gateway, snapshot)
+
+
 async def refresh(gateway, directory, previous, names, activity, timeline_heads):
     live = await gateway.rpc("session.list", scope="live", limit=200)
     stored = await gateway.rpc("session.list", scope="stored", limit=200)
@@ -59,6 +91,13 @@ async def refresh(gateway, directory, previous, names, activity, timeline_heads)
         session_id: sources.get(session_id, names.origins.get(session_id, {}))
         for session_id in rows
     }
+    # Drain one request per chat before projecting the resulting state. An
+    # in-progress submission by another client can leave this scan to the next tick.
+    with reply_turns.store(directory, wait=False) as db:
+        if db is None:
+            return
+        await reply_turns.drain(gateway, db, sources, directory, private_route(), GatewayRPCError)
+        bindings, notices = reply_turns.projection_index(db)
     available = []
     for session_id, row in rows.items():
         origin = names.origins[session_id]
@@ -66,8 +105,12 @@ async def refresh(gateway, directory, previous, names, activity, timeline_heads)
         reaction_only = prior[-1] if prior else False
         sender = names.name(origin, allow_lookup=not reaction_only)
         title = row.get("title") or ""
+        private, private_items = await private_projection(gateway, bindings.get(session_id))
+        feedback = notices.get(session_id, [])
         revision = (row.get("message_count", 0), bool(row["running"]), title,
-                    workspace_title(origin, sender, title, reaction_only), reaction_only)
+                    workspace_title(origin, sender, title, reaction_only),
+                    reply_turns.active_id(private, "private"),
+                    hash(tuple((item["id"], item["text"]) for item in private_items)), json.dumps(feedback), reaction_only)
         file = directory / (session_id + ".json")
         if prior != revision or row["running"] or not file.exists():
             try:
@@ -89,13 +132,15 @@ async def refresh(gateway, directory, previous, names, activity, timeline_heads)
                     "running": bool(snapshot["running"]),
                     "authorityEpoch": snapshot.get("authority_epoch"),
                     "executionGeneration": snapshot.get("execution_generation"),
-                    "items": items,
+                    "privateTurnId": reply_turns.active_id(private, "private"),
+                    "items": sorted(items + private_items, key=lambda item: item.get("timestamp", "")),
+                    "replyQueue": feedback,
                 })
                 timeline_heads[session_id] = next((
                     item["id"] for item in reversed(items)
                     if item["role"] in ("user", "assistant") and item["text"].strip()
                 ), None)
-                previous[session_id] = (*revision[:3], composed, reaction_only)
+                previous[session_id] = (*revision[:3], composed, *revision[4:-1], reaction_only)
             finally:
                 await gateway.rpc("session.detach", session_id=snapshot["session_id"],
                                   subscription_id=snapshot["subscription_id"])
@@ -177,4 +222,29 @@ if __name__ == "__main__":
         sys.exit(0)
     directory = Path.home() / ".local/state/paseo-hermes-feishu"
     directory.mkdir(mode=0o700, parents=True, exist_ok=True)
+    if os.environ.get("PASEO_HERMES_REPLY") == "1":
+        async def reply_request():
+            try:
+                request = json.loads(sys.stdin.buffer.read(131073))
+                if not reply_turns.validate(request):
+                    return "rejected"
+                result = await asyncio.to_thread(discover_gateway_endpoint, hermes_home)
+                if not attachable(result):
+                    return "unavailable"
+                public_id = request["sessionId"]
+                origins = session_origins(hermes_home, (public_id,))
+                async with connect_gateway(endpoint=result.endpoint) as gateway:
+                    with reply_turns.store(directory) as db:
+                        return await reply_turns.submit(
+                            gateway, db, request, origins, directory, private_route(),
+                        )
+            except reply_turns.ReplyRefused as error:
+                return error.status
+            except GatewayRPCError as error:
+                return "stale" if str(error) in ("not_found", "session_superseded", "stale_generation") else "rejected"
+            except (GatewayClientError, OSError, TimeoutError, ValueError):
+                return "unknown"
+
+        print(asyncio.run(reply_request()), flush=True)
+        sys.exit(0)
     asyncio.run(run(directory))

@@ -2,6 +2,7 @@ import { execFile } from "node:child_process";
 import { readFile, stat } from "node:fs/promises";
 import { homedir } from "node:os";
 import { join } from "node:path";
+import { defineRpc } from "@getpaseo/plugin";
 import type { PluginServerContext } from "@getpaseo/plugin/server";
 import {
   negotiateProviderCapabilities,
@@ -20,6 +21,16 @@ const snapshotSchema = z.object({
   running: z.boolean(),
   authorityEpoch: z.number().int().positive().nullish(),
   executionGeneration: z.number().int().nonnegative().nullish(),
+  privateTurnId: z.string().nullish(),
+  replyQueue: z
+    .array(
+      z.object({
+        id: z.string(),
+        status: z.string(),
+        scope: z.enum(["feishu", "private"]),
+      }),
+    )
+    .default([]),
   items: z.array(
     z.object({
       id: z.string(),
@@ -27,6 +38,7 @@ const snapshotSchema = z.object({
       text: z.string(),
       name: z.string().optional(),
       timestamp: z.string().optional(),
+      scope: z.literal("private").optional(),
     }),
   ),
 });
@@ -45,6 +57,32 @@ const steerFailure = {
   unknown: "未收到 Hermes 的引导回执，请先查看任务进度再决定是否重发。",
 } as const;
 
+const submission = defineRpc({
+  name: "conversation.submit",
+  input: z
+    .object({
+      agentId: z.string(),
+      submissionId: z.string().uuid(),
+      text: z.string().min(1).max(16_000).trim(),
+      scope: z.enum(["feishu", "private"]),
+      mode: z.enum(["send", "queue"]),
+      expectedTurnId: z.string().optional(),
+    })
+    .strict(),
+  output: z.object({
+    status: z.enum([
+      "accepted",
+      "queued",
+      "queueRequired",
+      "stale",
+      "privateUnavailable",
+      "unavailable",
+      "rejected",
+      "unknown",
+    ]),
+  }),
+});
+
 interface HermesTurn {
   id: string;
   epoch: number;
@@ -52,25 +90,34 @@ interface HermesTurn {
 }
 
 function activeTurn(snapshot: Snapshot): HermesTurn | undefined {
+  const privateTurn = snapshot.privateTurnId?.match(/^hermes-turn-private-(\d+)-(\d+)$/);
+  if (privateTurn && !snapshot.running) {
+    return {
+      id: privateTurn[0],
+      epoch: Number(privateTurn[1]),
+      generation: Number(privateTurn[2]),
+    };
+  }
   const epoch = snapshot.authorityEpoch;
   const generation = snapshot.executionGeneration;
   if (!snapshot.running || !epoch || !generation) return;
   return { id: `hermes-turn-${epoch}-${generation}`, epoch, generation };
 }
 
-function steerHermes(sessionId: string, turn: HermesTurn, text: string): Promise<string> {
+function invokeHermes(
+  mode: "PASEO_HERMES_STEER" | "PASEO_HERMES_REPLY",
+  request: object,
+): Promise<string> {
   const launcher = join(homedir(), ".local/share/paseo-hermes-feishu/read-hermes");
   return new Promise((resolve) => {
     const child = execFile(
       launcher,
       [],
-      { env: { ...process.env, PASEO_HERMES_STEER: "1" }, timeout: 12_000, maxBuffer: 16_384 },
+      { env: { ...process.env, [mode]: "1" }, timeout: 24_000, maxBuffer: 16_384 },
       (error, stdout) => resolve(error ? "unknown" : stdout.trim()),
     );
     child.stdin?.on("error", () => {});
-    child.stdin?.end(
-      JSON.stringify({ sessionId, epoch: turn.epoch, generation: turn.generation, text }),
-    );
+    child.stdin?.end(JSON.stringify(request));
   });
 }
 
@@ -98,15 +145,38 @@ function timelineItem(row: Snapshot["items"][number]): ProviderTimelineItem {
   return {
     id: row.id,
     type: row.role === "user" ? "user_message" : "assistant_message",
-    text: row.text,
+    text: row.scope === "private" ? `仅在 Paseo 显示\n\n${row.text}` : row.text,
   };
 }
 
 export default function register(server: PluginServerContext) {
+  server.handle(submission, async ({ agentId, ...request }, { paseo }) => {
+    const loaded = await paseo.agents.ref(agentId).refresh();
+    const agent = loaded?.agent;
+    const sessionId = persistenceId.safeParse(agent?.labels["hermes-feishu.session"]);
+    if (
+      !agent ||
+      agent.archivedAt ||
+      agent.provider !== "hermes-feishu" ||
+      agent.cwd !== workspace ||
+      !sessionId.success ||
+      !request.text ||
+      request.text.startsWith("/")
+    ) {
+      return { status: "rejected" } as const;
+    }
+    const status = await invokeHermes("PASEO_HERMES_REPLY", {
+      ...request,
+      sessionId: sessionId.data,
+    });
+    const receipt = submission.output.safeParse({ status });
+    return receipt.success ? receipt.data : ({ status: "unknown" } as const);
+  });
+
   server.registerProvider({
     id: "hermes-feishu",
     label: "Hermes · 飞书",
-    description: "View and guide running Hermes Feishu conversations.",
+    description: "Read and continue Hermes Feishu conversations.",
     async connect(request) {
       const capabilities = negotiateProviderCapabilities(
         request.capabilities,
@@ -151,6 +221,23 @@ export default function register(server: PluginServerContext) {
         }
 
         function project(snapshot: Snapshot) {
+          for (const notice of snapshot.replyQueue) {
+            const id = `reply-${notice.id}`;
+            if (known.has(id) || notice.status === "queued" || notice.status === "dispatching")
+              continue;
+            known.set(id, notice.status);
+            const scope = notice.scope === "private" ? "仅在 Paseo 显示" : "回复到飞书";
+            emit({
+              type: "timeline.item",
+              sessionId,
+              item: {
+                id,
+                type: "notification",
+                level: "warning",
+                message: `Hermes 未执行一条排队消息（${scope}）。`,
+              },
+            });
+          }
           for (const row of snapshot.items) {
             const version = JSON.stringify(row);
             if (known.get(row.id) === version) continue;
@@ -217,6 +304,7 @@ export default function register(server: PluginServerContext) {
               !capabilities.includes("prompt.steer_only") ||
               prompt.delivery !== "steer" ||
               !turn ||
+              turn.id.startsWith("hermes-turn-private-") ||
               prompt.expectedTurnId !== turn.id
             ) {
               fail(activeTaskUnavailable);
@@ -231,7 +319,12 @@ export default function register(server: PluginServerContext) {
               fail("引导仅支持不超过 16000 字的纯文本。");
               return;
             }
-            const answer = await steerHermes(externalId, turn, text);
+            const answer = await invokeHermes("PASEO_HERMES_STEER", {
+              sessionId: externalId,
+              epoch: turn.epoch,
+              generation: turn.generation,
+              text,
+            });
             if (answer === "accepted") {
               result({ type: "steer", turnId: turn.id });
             } else {

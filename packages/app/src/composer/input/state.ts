@@ -48,6 +48,7 @@ interface StopRealtimeVoiceContext {
 }
 
 interface SendActionContext {
+  hostManagedQueue?: boolean;
   defaultSendBehavior: SendBehavior;
   isAgentRunning: boolean;
   onQueue: ((payload: MessagePayload) => void) | undefined;
@@ -129,13 +130,17 @@ export function runDefaultSendAction(ctx: SendActionContext): void {
 export type AlternateSendAction = "queue" | "send";
 
 /**
- * What Mod+Enter and a long-press on Send do instead of the default send. Null while
- * no turn is running, where both fall back to the default send.
+ * What Mod+Enter and a long-press on Send do. Local queues only act while a turn runs.
  */
 export function resolveAlternateSendAction(
-  ctx: Pick<SendActionContext, "defaultSendBehavior" | "isAgentRunning" | "onQueue">,
+  ctx: Pick<
+    SendActionContext,
+    "defaultSendBehavior" | "isAgentRunning" | "onQueue" | "hostManagedQueue"
+  >,
 ): AlternateSendAction | null {
-  if (!ctx.isAgentRunning || !ctx.onQueue) return null;
+  if (!ctx.onQueue) return null;
+  if (ctx.hostManagedQueue) return "queue";
+  if (!ctx.isAgentRunning) return null;
   return ctx.defaultSendBehavior === "queue" ? "send" : "queue";
 }
 
@@ -155,6 +160,7 @@ export function runAlternateSendAction(ctx: SendActionContext): void {
 export type MessageInputEnterAction = "alternate-send" | "default-send";
 
 export interface MessageInputEnterContext {
+  hostManagedQueue?: boolean;
   submitOnEnter: boolean;
   sendShortcut: SendShortcut;
   shiftKey: boolean;
@@ -170,6 +176,7 @@ export function resolveMessageInputEnterAction(
   if (!ctx.submitOnEnter) return null;
   if (ctx.shiftKey) return null;
   const hasModifier = ctx.metaKey || ctx.ctrlKey;
+  if (hasModifier && ctx.hostManagedQueue && ctx.onQueue) return "alternate-send";
   if (ctx.sendShortcut === "mod-enter") return hasModifier ? "default-send" : null;
   if (hasModifier && ctx.isAgentRunning && ctx.onQueue) return "alternate-send";
   return "default-send";

@@ -130,6 +130,21 @@ export const ar: TranslationResources = {
     },
   },
   composer: {
+    hermes: {
+      privateOnly: "العرض في Paseo فقط",
+      feishuPlaceholder: "الرد على محادثة Feishu الأصلية",
+      privatePlaceholder: "أرسل رسالة إلى Hermes داخل Paseo فقط",
+      queueRequired:
+        "يجري تنفيذ طلب بنطاق رد مختلف أو توجد رسائل قيد الانتظار. استخدم اختصار قائمة الانتظار أو اضغط مطولاً على زر الإرسال على الهاتف.",
+      stale: "تغير الطلب النشط في Hermes. تحقق من المحادثة قبل إعادة الإرسال.",
+      privateUnavailable: "تعذر على Hermes فتح سياق خاص لهذه المحادثة.",
+      unavailable: "بوابة Hermes أو إعدادات نطاق الرد غير متاحة.",
+      rejected: "لم يقبل Hermes هذه الرسالة.",
+      unknown: "لم يتلق Paseo تأكيداً. تحقق من المحادثة قبل إعادة المحاولة.",
+      textOnly: "يمكن إرسال نص يصل إلى 16000 حرف. الأوامر والمرفقات غير مدعومة.",
+      queued: "أُضيفت الرسالة إلى قائمة انتظار Hermes",
+      scopeSaveFailed: "تعذر حفظ نطاق الرد.",
+    },
     placeholders: {
       steerOnly: "أضف توجيهًا للمهمة الجارية",
       desktop: "أرسل رسالة إلى الوكيل أو ضع علامة على @files أو استخدم /commands و /skills",

@@ -9,6 +9,13 @@ import {
   type ComposerEditingSession,
 } from "./editing-session";
 import type { ComposerTextSource } from "./text-source";
+import {
+  HermesReplyScope,
+  useHermesReplyScope,
+  useHermesReplySubmission,
+  type HermesReplyMode,
+} from "./hermes-reply";
+import { useInstalledPlugin } from "@/plugins/registry";
 import { createStore, type StoreApi } from "zustand/vanilla";
 import { useStore } from "zustand";
 import { getHostRuntimeStore } from "@/runtime/host-runtime";
@@ -300,13 +307,15 @@ function buildRealtimeVoiceButtonStyle(pressed: boolean, voiceButtonDisabled: bo
 
 function buildAgentStateSelector(serverId: string, agentId: string) {
   return (state: ReturnType<typeof useSessionStore.getState>) => {
-    const agent = state.sessions[serverId]?.agents?.get(agentId) ?? null;
+    const agent = state.sessions[serverId]?.agents?.get(agentId);
+    const usage = agent?.lastUsage;
     return {
       status: agent?.status ?? null,
+      provider: agent?.provider ?? null,
       steerOnly: agent?.capabilities?.steerOnly === true,
-      contextWindowMaxTokens: agent?.lastUsage?.contextWindowMaxTokens ?? null,
-      contextWindowUsedTokens: agent?.lastUsage?.contextWindowUsedTokens ?? null,
-      totalCostUsd: agent?.lastUsage?.totalCostUsd ?? null,
+      contextWindowMaxTokens: usage?.contextWindowMaxTokens ?? null,
+      contextWindowUsedTokens: usage?.contextWindowUsedTokens ?? null,
+      totalCostUsd: usage?.totalCostUsd ?? null,
       model: agent?.model ?? null,
     };
   };
@@ -1362,12 +1371,26 @@ function ComposerContentImpl({
   const isDesktopWebBreakpoint = resolveIsDesktopWebBreakpoint(isCompactFormFactor);
   const { finePointer: hasFinePointer } = usePointerCapabilities();
   const isDesktopLayout = resolveIsDesktopWebBreakpoint(isCompactLayout);
-  const steerOnly = agentState.steerOnly;
+  const hermesPlugin = useInstalledPlugin(serverId, "hermes-feishu-sync");
+  const hermesReply = agentState.provider === "hermes-feishu" && hermesPlugin !== null;
+  const { scope: hermesScope, changeScope: changeHermesScope } = useHermesReplyScope(
+    serverId,
+    agentId,
+    hermesReply,
+  );
+  const submitHermesReply = useHermesReplySubmission();
+  const steerOnly = agentState.steerOnly && !hermesReply;
+  const hermesPlaceholder = t(
+    hermesScope === "private"
+      ? "composer.hermes.privatePlaceholder"
+      : "composer.hermes.feishuPlaceholder",
+  );
+  const basePlaceholder = steerOnly ? t("composer.placeholders.steerOnly") : placeholder;
   const messagePlaceholder = resolveMessagePlaceholder(
     inputMode,
     isDesktopLayout,
     t,
-    steerOnly ? t("composer.placeholders.steerOnly") : placeholder,
+    hermesReply ? hermesPlaceholder : basePlaceholder,
   );
   const setUserInput = onChangeText;
   const workspaceAttachments = useWorkspaceAttachmentsForScopes(attachmentScopeKeys);
@@ -1768,7 +1791,7 @@ function ComposerContentImpl({
     return false;
   });
   const activeSendBehavior = resolveActiveSendBehavior(
-    steerOnly ? "steer" : appSettings.sendBehavior,
+    steerOnly || hermesReply ? "steer" : appSettings.sendBehavior,
     hasPendingPermission,
   );
   const hasAgent = agentState.status !== null;
@@ -1811,24 +1834,47 @@ function ComposerContentImpl({
       outgoingMessage: string,
       outgoingAttachments: ComposerAttachment[],
       forceSend?: boolean,
+      hermesMode: HermesReplyMode = "send",
     ) => {
       const result = await submitAgentInput({
         message: outgoingMessage,
         attachments: outgoingAttachments,
         hasExternalContent,
         allowEmptySubmit,
-        forceSend: steerOnly || forceSend,
+        forceSend: hermesReply || steerOnly || forceSend,
         submitBehavior,
         isAgentRunning,
         // Parent-managed submits are still valid submit paths even when the
         // transport is disconnected, because the parent decides the failure mode.
-        canSubmit: Boolean(sendAgentMessageRef.current || onSubmitMessageRef.current),
+        canSubmit:
+          hermesReply || Boolean(sendAgentMessageRef.current || onSubmitMessageRef.current),
         queueMessage: ({ message: queuedText, attachments: queuedAttachments }) => {
           queueMessage(queuedText, queuedAttachments);
         },
         submitMessage: async ({ message: submitText, attachments: submitAttachments }) => {
           if (submitBehavior !== "preserve-and-lock") {
             beginSubmit(submitAttachments);
+          }
+          if (hermesReply) {
+            const turnId = selectAgentTurnPresentation(
+              useSessionStore.getState().sessions[serverId],
+              agentId,
+            ).turnId;
+            const receipt = await submitHermesReply({
+              client,
+              serverId,
+              agentId,
+              text: submitText,
+              mode: hermesMode,
+              scope: hermesScope,
+              hasAttachments: submitAttachments.length > 0,
+              expectedTurnId: hermesMode === "send" ? (turnId ?? undefined) : undefined,
+            });
+            onMessageSent?.();
+            if (receipt === "queued" && hermesMode === "queue") {
+              toast.show(t("composer.hermes.queued"));
+            }
+            return;
           }
           await submitMessage(submitText, submitAttachments);
         },
@@ -1850,6 +1896,14 @@ function ComposerContentImpl({
       });
     },
     [
+      agentId,
+      client,
+      hermesReply,
+      hermesScope,
+      onMessageSent,
+      serverId,
+      submitHermesReply,
+      toast,
       allowEmptySubmit,
       beginSubmit,
       clearDraft,
@@ -1869,6 +1923,10 @@ function ComposerContentImpl({
   const handleSubmit = useCallback(
     (payload: MessagePayload) => {
       const outgoingAttachments = buildOutgoingAttachments(attachments);
+      if (hermesReply) {
+        void sendMessageWithContent(payload.text, outgoingAttachments, true);
+        return;
+      }
       const clientSlashCommand = resolveClientSlashCommand({
         text: payload.text,
         hasAttachments: outgoingAttachments.length > 0,
@@ -1891,6 +1949,7 @@ function ComposerContentImpl({
     [
       attachments,
       blurOnSubmit,
+      hermesReply,
       buildOutgoingAttachments,
       runClientSlashCommand,
       pluginClientSlashCommands,
@@ -2076,6 +2135,7 @@ function ComposerContentImpl({
   const isVoiceModeForAgent = resolveIsVoiceModeForAgent(voice, serverId, agentId);
 
   const handleToggleRealtimeVoice = useCallback(() => {
+    if (hermesReply) return;
     attemptStartRealtimeVoice({
       voice,
       isConnected,
@@ -2084,7 +2144,7 @@ function ComposerContentImpl({
       agentId,
       toastErrorRef,
     });
-  }, [agentId, hasAgent, isConnected, serverId, voice]);
+  }, [agentId, hasAgent, hermesReply, isConnected, serverId, voice]);
 
   const handleEditQueuedMessage = useCallback(
     (id: string) => {
@@ -2122,6 +2182,10 @@ function ComposerContentImpl({
   const handleQueue = useCallback(
     (payload: MessagePayload) => {
       const outgoingAttachments = buildOutgoingAttachments(attachments);
+      if (hermesReply) {
+        void sendMessageWithContent(payload.text, outgoingAttachments, true, "queue");
+        return;
+      }
       const clientSlashCommand = resolveClientSlashCommand({
         text: payload.text,
         hasAttachments: outgoingAttachments.length > 0,
@@ -2138,6 +2202,8 @@ function ComposerContentImpl({
       queueMessage(payload.text, outgoingAttachments);
     },
     [
+      hermesReply,
+      sendMessageWithContent,
       attachments,
       buildOutgoingAttachments,
       pluginClientSlashCommands,
@@ -2206,7 +2272,7 @@ function ComposerContentImpl({
         isVoiceModeForAgent,
         hasAgent,
         isAgentRunning,
-        showVoice: mode.showVoice,
+        showVoice: mode.showVoice && !hermesReply,
       }) ? (
         <View style={styles.rightControls}>
           <ComposerVoiceModeButton
@@ -2228,6 +2294,7 @@ function ComposerContentImpl({
       isConnected,
       isVoiceModeForAgent,
       isVoiceSwitching,
+      hermesReply,
       mode.showVoice,
       realtimeVoiceButtonStyle,
       t,
@@ -2546,10 +2613,19 @@ function ComposerContentImpl({
     ],
   );
 
+  const handleHermesScopeChange = useCallback(
+    (value: boolean) => {
+      void changeHermesScope(value).catch((error: Error) => setSendError(error.message));
+    },
+    [changeHermesScope],
+  );
+
   const isSubmitLoadingVisible =
     isProcessing || isSubmitLoading || isUploadingFile || pendingNativeImagePastes > 0;
   const isSubmitDisabled =
-    isSubmitLoadingVisible || (waitForForgeAutoAttachOnSubmit && isForgeResolving);
+    isSubmitLoadingVisible ||
+    (hermesReply && hermesScope === null) ||
+    (waitForForgeAutoAttachOnSubmit && isForgeResolving);
 
   // Disable drops while submitting/uploading: the submit path clears and restores attachments,
   // so a drop in that window would be lost or land on a locked draft. `disabled` hides the
@@ -2602,6 +2678,13 @@ function ComposerContentImpl({
           <View style={inputAreaContentStyle}>
             {isFullscreen ? null : queueList}
             {!isFullscreen && sendErrorNode}
+            {hermesReply && !readOnly && (
+              <HermesReplyScope
+                scope={hermesScope}
+                disabled={!isConnected || isSubmitLoadingVisible}
+                onChange={handleHermesScopeChange}
+              />
+            )}
 
             <ComposerAutocompleteBinding
               text={textSource}
@@ -2687,8 +2770,9 @@ function ComposerContentImpl({
                   voiceAgentId={agentId}
                   isAgentRunning={isAgentRunning}
                   defaultSendBehavior={activeSendBehavior}
-                  sendShortcut={appSettings.sendShortcut}
+                  sendShortcut={hermesReply ? "enter" : appSettings.sendShortcut}
                   onQueue={steerOnly ? undefined : handleQueue}
+                  hostManagedQueue={hermesReply}
                   onSubmitLoadingPress={submitLoadingPressHandler}
                   onKeyPress={handleCommandKeyPress}
                   onSelectionChange={handleSelectionChange}

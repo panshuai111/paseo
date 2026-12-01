@@ -131,6 +131,21 @@ export const ptBR: TranslationResources = {
     },
   },
   composer: {
+    hermes: {
+      privateOnly: "Mostrar apenas no Paseo",
+      feishuPlaceholder: "Responder no chat original do Feishu",
+      privatePlaceholder: "Enviar mensagem ao Hermes apenas no Paseo",
+      queueRequired:
+        "Há uma rodada com outro destino de resposta ou mensagens em espera. Use o atalho de fila ou mantenha pressionado Enviar no celular.",
+      stale: "A rodada ativa do Hermes mudou. Confira a conversa antes de reenviar.",
+      privateUnavailable: "O Hermes não conseguiu abrir um contexto privado para esta conversa.",
+      unavailable: "O gateway do Hermes ou as configurações de resposta estão indisponíveis.",
+      rejected: "O Hermes não aceitou esta mensagem.",
+      unknown: "O Paseo não recebeu confirmação. Confira a conversa antes de tentar novamente.",
+      textOnly: "Envie até 16.000 caracteres de texto. Comandos e anexos não são aceitos.",
+      queued: "Adicionado à fila do Hermes",
+      scopeSaveFailed: "Não foi possível salvar o destino da resposta.",
+    },
     placeholders: {
       steerOnly: "Adicione orientações à tarefa em andamento",
       desktop: "Envie uma mensagem ao agente, marque @files ou use /commands e /skills",

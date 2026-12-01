@@ -294,6 +294,19 @@ describe("composer send behavior", () => {
     }
   });
 
+  it("queues on long-press even when a host-managed composer appears idle", () => {
+    const alternateAction = actions();
+    runAlternateSendAction({
+      hostManagedQueue: true,
+      defaultSendBehavior: "steer",
+      isAgentRunning: false,
+      onQueue: alternateAction.onQueue,
+      handleSendMessage: alternateAction.handleSendMessage,
+      handleQueueMessage: alternateAction.handleQueueMessage,
+    });
+    expect(alternateAction.calls).toEqual(["queue"]);
+  });
+
   it("offers an alternate action only while a turn runs and the composer can queue", () => {
     const onQueue = () => undefined;
     expect(
@@ -362,6 +375,22 @@ describe("resolveMessageInputEnterAction", () => {
         enterContext({ sendShortcut: "mod-enter", submitOnEnter: false }),
       ),
     ).toBeNull();
+  });
+
+  it("queues explicitly with Cmd+Enter for a host-managed composer", () => {
+    expect(
+      resolveMessageInputEnterAction(enterContext({ hostManagedQueue: true, metaKey: true })),
+    ).toBe("alternate-send");
+    expect(
+      resolveMessageInputEnterAction(
+        enterContext({ hostManagedQueue: true, ctrlKey: true, isAgentRunning: true }),
+      ),
+    ).toBe("alternate-send");
+    expect(
+      resolveMessageInputEnterAction(
+        enterContext({ hostManagedQueue: true, isAgentRunning: true }),
+      ),
+    ).toBe("default-send");
   });
 
   it("sends on plain Enter when Enter sends", () => {

@@ -128,6 +128,22 @@ export const en = {
     },
   },
   composer: {
+    hermes: {
+      privateOnly: "Only show in Paseo",
+      feishuPlaceholder: "Reply to the original Feishu chat",
+      privatePlaceholder: "Message Hermes in Paseo only",
+      queueRequired:
+        "A turn with a different reply scope is running, or messages are waiting. Use the queue shortcut or long-press Send on mobile.",
+      stale: "The active Hermes turn changed. Check the conversation before sending again.",
+      privateUnavailable: "Hermes could not open a private context for this conversation.",
+      unavailable: "The Hermes gateway or reply settings are unavailable.",
+      rejected: "Hermes did not accept this message.",
+      unknown: "Paseo did not receive a receipt. Check the conversation before retrying.",
+      textOnly:
+        "Send up to 16,000 characters of text. Commands and input attachments are unsupported.",
+      queued: "Queued for Hermes",
+      scopeSaveFailed: "Could not save the reply scope.",
+    },
     placeholders: {
       desktop: "Message the agent, tag @files, or use /commands and /skills",
       mobile: "Message, @files, /commands",

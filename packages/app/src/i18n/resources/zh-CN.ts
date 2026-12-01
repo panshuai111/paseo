@@ -130,6 +130,20 @@ export const zhCN: TranslationResources = {
     },
   },
   composer: {
+    hermes: {
+      privateOnly: "仅在 Paseo 显示",
+      feishuPlaceholder: "发送给 Hermes，回复会同步到原飞书聊天",
+      privatePlaceholder: "发送给 Hermes，回复仅在 Paseo 显示",
+      queueRequired: "当前回合的回复范围不同，或已有消息等待。请用排队快捷键，手机可长按发送。",
+      stale: "Hermes 当前回合已变化，请查看会话后再发送。",
+      privateUnavailable: "Hermes 暂时无法打开此会话的私下上下文。",
+      unavailable: "Hermes 网关或回复范围设置暂不可用。",
+      rejected: "Hermes 未接受这条消息。",
+      unknown: "Paseo 未收到回执，请先查看会话再决定是否重发。",
+      textOnly: "仅支持不超过 16000 字的文本。输入附件和命令暂不支持。",
+      queued: "已加入 Hermes 队列",
+      scopeSaveFailed: "无法保存回复范围。",
+    },
     placeholders: {
       desktop: "给 Agent 发消息，标记 @files，或使用 /commands 和 /skills",
       mobile: "发消息，@files，/commands",

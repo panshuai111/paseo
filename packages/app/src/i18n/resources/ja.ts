@@ -131,6 +131,22 @@ export const ja: TranslationResources = {
     },
   },
   composer: {
+    hermes: {
+      privateOnly: "Paseo にのみ表示",
+      feishuPlaceholder: "元の Feishu チャットに返信",
+      privatePlaceholder: "Paseo 内だけで Hermes にメッセージを送信",
+      queueRequired:
+        "返信先の異なるターンが実行中か、待機中のメッセージがあります。キューのショートカットを使用するか、モバイルでは送信ボタンを長押ししてください。",
+      stale: "Hermes の実行中のターンが変わりました。会話を確認してから再送信してください。",
+      privateUnavailable: "Hermes でこの会話の非公開コンテキストを開けませんでした。",
+      unavailable: "Hermes ゲートウェイまたは返信先の設定を利用できません。",
+      rejected: "Hermes がメッセージを受け付けませんでした。",
+      unknown: "Paseo が受領確認を取得できませんでした。再試行する前に会話を確認してください。",
+      textOnly:
+        "最大 16,000 文字のテキストを送信できます。コマンドと添付ファイルには対応していません。",
+      queued: "Hermes のキューに追加しました",
+      scopeSaveFailed: "返信先を保存できませんでした。",
+    },
     placeholders: {
       steerOnly: "実行中のタスクに指示を追加",
       desktop: "エージェントにメッセージ、@ファイル、/コマンドや/スキルを入力",
