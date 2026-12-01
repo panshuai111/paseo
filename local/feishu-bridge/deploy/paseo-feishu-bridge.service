@@ -1,0 +1,25 @@
+[Unit]
+Description=Paseo Feishu task bridge
+Wants=network-online.target
+After=network-online.target
+StartLimitIntervalSec=300
+StartLimitBurst=5
+
+[Service]
+Type=simple
+User=paseo-team
+WorkingDirectory=/home/paseo-team/Projects/paseo-feishu-bridge
+EnvironmentFile=/home/paseo-team/.config/paseo-feishu-bridge/env
+ExecStart=/usr/bin/flock -n /home/paseo-team/.local/state/paseo-feishu-bridge/worker.lock /opt/paseo-team/runtime/node/bin/node dist/main.js
+Restart=on-failure
+RestartSec=10
+TimeoutStopSec=45
+UMask=0077
+MemoryHigh=384M
+MemoryMax=512M
+CPUQuota=100%
+TasksMax=96
+NoNewPrivileges=true
+
+[Install]
+WantedBy=multi-user.target

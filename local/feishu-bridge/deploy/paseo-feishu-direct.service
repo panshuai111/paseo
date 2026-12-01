@@ -1,0 +1,21 @@
+[Unit]
+Description=Paseo bridge for the existing HERMES Feishu assistant
+Wants=network-online.target
+After=network-online.target paseo-team.service
+StartLimitIntervalSec=300
+StartLimitBurst=5
+
+[Service]
+Type=simple
+User=paseo-team
+WorkingDirectory=/home/paseo-team/.local/share/paseo-feishu-direct/current
+EnvironmentFile=/home/paseo-team/.config/paseo-feishu-direct/env
+ExecStart=/usr/bin/flock -n /home/paseo-team/.local/state/paseo-feishu-direct/worker.lock /opt/paseo-team/runtime/node/bin/node dist/main.js
+Restart=on-failure
+RestartSec=10
+TimeoutStopSec=45
+UMask=0077
+NoNewPrivileges=true
+
+[Install]
+WantedBy=multi-user.target

@@ -10,7 +10,12 @@ import { Switch } from "@/components/ui/switch";
 type Scope = "feishu" | "private";
 export type HermesReplyMode = "send" | "queue";
 
-export function useHermesReplyScope(serverId: string, agentId: string, enabled: boolean) {
+export function useHermesReplyScope(
+  serverId: string,
+  agentId: string,
+  enabled: boolean,
+  initialScope: Scope = "feishu",
+) {
   const key = `hermes-reply-scope:${serverId}:${agentId}`;
   const [selection, setSelection] = useState<{ key: string; scope: Scope } | null>(null);
   const [saving, setSaving] = useState(false);
@@ -21,7 +26,11 @@ export function useHermesReplyScope(serverId: string, agentId: string, enabled: 
     let cancelled = false;
     void AsyncStorage.getItem(key).then(
       (saved) => {
-        if (!cancelled) setSelection({ key, scope: saved === "private" ? "private" : "feishu" });
+        if (!cancelled)
+          setSelection({
+            key,
+            scope: saved === "private" || saved === "feishu" ? saved : initialScope,
+          });
         return undefined;
       },
       () => {
@@ -33,7 +42,7 @@ export function useHermesReplyScope(serverId: string, agentId: string, enabled: 
     return () => {
       cancelled = true;
     };
-  }, [enabled, key]);
+  }, [enabled, initialScope, key]);
 
   const changeScope = useCallback(
     async (privateOnly: boolean) => {
@@ -79,7 +88,7 @@ export function HermesReplyScope({
   );
 }
 
-export function useHermesReplySubmission() {
+export function useHermesReplySubmission(pluginId = "hermes-feishu-sync") {
   const previous = useRef<{ key: string; id: string; expectedTurnId?: string } | null>(null);
   const { t } = useTranslation();
   return useCallback(
@@ -115,7 +124,7 @@ export function useHermesReplySubmission() {
       }
       let reply: unknown;
       try {
-        reply = await client.invokePluginRpc("hermes-feishu-sync", "conversation.submit", {
+        reply = await client.invokePluginRpc(pluginId, "conversation.submit", {
           agentId,
           submissionId: submission.id,
           scope,
@@ -129,9 +138,16 @@ export function useHermesReplySubmission() {
       const status = typeof reply === "object" && reply && "status" in reply ? reply.status : null;
       if (status && status !== "unknown" && previous.current === submission)
         previous.current = null;
-      return parseReceiptStatus(status, t);
+      const destinationAgentId =
+        typeof reply === "object" &&
+        reply &&
+        "agentId" in reply &&
+        typeof reply.agentId === "string"
+          ? reply.agentId
+          : undefined;
+      return { status: parseReceiptStatus(status, t), destinationAgentId };
     },
-    [t],
+    [pluginId, t],
   );
 }
 

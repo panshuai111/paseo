@@ -16,6 +16,7 @@ import {
   type HermesReplyMode,
 } from "./hermes-reply";
 import { useInstalledPlugin } from "@/plugins/registry";
+import { navigateToAgent } from "@/utils/navigate-to-agent";
 import { createStore, type StoreApi } from "zustand/vanilla";
 import { useStore } from "zustand";
 import { getHostRuntimeStore } from "@/runtime/host-runtime";
@@ -1372,13 +1373,22 @@ function ComposerContentImpl({
   const { finePointer: hasFinePointer } = usePointerCapabilities();
   const isDesktopLayout = resolveIsDesktopWebBreakpoint(isCompactLayout);
   const hermesPlugin = useInstalledPlugin(serverId, "hermes-feishu-sync");
-  const hermesReply = agentState.provider === "hermes-feishu" && hermesPlugin !== null;
+  const directRole = useSessionStore((state) => {
+    const session = state.sessions[serverId];
+    return (session?.agents.get(agentId) ?? session?.agentDetails.get(agentId))?.labels[
+      "feishu-bridge.role"
+    ];
+  });
+  const directFeishu = directRole === "conversation" || directRole === "private";
+  const hermesReply =
+    directFeishu || (agentState.provider === "hermes-feishu" && hermesPlugin !== null);
   const { scope: hermesScope, changeScope: changeHermesScope } = useHermesReplyScope(
     serverId,
     agentId,
     hermesReply,
+    directRole === "private" ? "private" : "feishu",
   );
-  const submitHermesReply = useHermesReplySubmission();
+  const submitHermesReply = useHermesReplySubmission(directFeishu ? "feishu-direct" : undefined);
   const steerOnly = agentState.steerOnly && !hermesReply;
   const hermesPlaceholder = t(
     hermesScope === "private"
@@ -1871,7 +1881,15 @@ function ComposerContentImpl({
               expectedTurnId: hermesMode === "send" ? (turnId ?? undefined) : undefined,
             });
             onMessageSent?.();
-            if (receipt === "queued" && hermesMode === "queue") {
+            if (receipt.destinationAgentId && receipt.destinationAgentId !== agentId) {
+              navigateToAgent({
+                serverId,
+                workspaceId,
+                agentId: receipt.destinationAgentId,
+                asTab: true,
+              });
+            }
+            if (receipt.status === "queued" && hermesMode === "queue") {
               toast.show(t("composer.hermes.queued"));
             }
             return;
@@ -1917,6 +1935,7 @@ function ComposerContentImpl({
       submitBehavior,
       submitMessage,
       t,
+      workspaceId,
     ],
   );
 

@@ -1,0 +1,9 @@
+{
+  "tasksDirectory": "/home/paseo-team/Projects/Tasks",
+  "stateFile": "/home/paseo-team/.local/state/paseo-feishu-bridge/state.sqlite",
+  "paseoUrl": "ws://127.0.0.1:6767/ws",
+  "provider": "codex/gpt-6.1-sol",
+  "allowedUsers": ["REPLACE_WITH_FEISHU_OPEN_ID"],
+  "allowedChats": [],
+  "concurrency": 2
+}
