@@ -732,6 +732,63 @@ test("directory creation persists the live branch and a trimmed title", async ()
   expect(workspace).toMatchObject({ branch: "main", title: "Focused work" });
 });
 
+test("scheduled runs in an owned worktree create separate workspaces under the main project", async () => {
+  const mainRepoRoot = path.join(tmpDir, "repo");
+  const worktreeRoot = path.join(tmpDir, "worktrees", "daily");
+  mkdirSync(path.join(worktreeRoot, ".git"), { recursive: true });
+  const scheduledProvisioning = createWorkspaceProvisioningService({
+    unarchiveWorkspaceAgents: async () => {},
+    workspaceRegistry,
+    projectRegistry,
+    isDirectory,
+    logger,
+    workspaceGitService: createNoopWorkspaceGitService({
+      getCheckout: async (cwd) => ({
+        cwd,
+        isGit: true,
+        currentBranch: cwd === worktreeRoot ? "daily" : "main",
+        remoteUrl: null,
+        worktreeRoot: cwd,
+        isPaseoOwnedWorktree: cwd === worktreeRoot,
+        mainRepoRoot,
+      }),
+    }),
+  });
+  const project = await scheduledProvisioning.findOrCreateProjectForDirectory(mainRepoRoot);
+  const context = { useWorktreeProject: true };
+
+  const first = await scheduledProvisioning.createWorkspaceForDirectory(
+    worktreeRoot,
+    "Daily",
+    undefined,
+    context,
+  );
+  const second = await scheduledProvisioning.createWorkspaceForDirectory(
+    worktreeRoot,
+    "Daily",
+    undefined,
+    context,
+  );
+
+  expect(first).toMatchObject({
+    cwd: worktreeRoot,
+    kind: "worktree",
+    projectId: project.projectId,
+  });
+  expect(second).toMatchObject({
+    cwd: worktreeRoot,
+    kind: "worktree",
+    projectId: project.projectId,
+  });
+  expect(second.workspaceId).not.toBe(first.workspaceId);
+  expect((await projectRegistry.list()).map(({ projectId }) => projectId)).toEqual([
+    project.projectId,
+  ]);
+
+  const manual = await scheduledProvisioning.createWorkspaceForDirectory(worktreeRoot);
+  expect(manual.projectId).not.toBe(project.projectId);
+});
+
 test("createWorkspaceForDirectory honors an explicit active project without cwd containment", async () => {
   const project = await projectRegistry.getOrCreateActiveByRoot({
     rootPath: path.join(tmpDir, "elsewhere"),
