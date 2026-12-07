@@ -15,8 +15,9 @@ export function useHermesReplyScope(
   agentId: string,
   enabled: boolean,
   initialScope: Scope = "feishu",
+  preferenceKey = "hermes-reply-scope",
 ) {
-  const key = `hermes-reply-scope:${serverId}:${agentId}`;
+  const key = `${preferenceKey}:${serverId}:${agentId}`;
   const [selection, setSelection] = useState<{ key: string; scope: Scope } | null>(null);
   const [saving, setSaving] = useState(false);
   const { t } = useTranslation();
@@ -67,22 +68,28 @@ export function HermesReplyScope({
   scope,
   disabled,
   onChange,
+  feishu = false,
 }: {
   scope: Scope | null;
+  feishu?: boolean;
   disabled: boolean;
   onChange: (privateOnly: boolean) => void;
 }) {
   const { t } = useTranslation();
-  const label = t("composer.hermes.privateOnly");
+  const label = t(feishu ? "composer.feishu.replyInFeishu" : "composer.hermes.privateOnly");
+  const change = useCallback(
+    (checked: boolean) => onChange(feishu ? !checked : checked),
+    [feishu, onChange],
+  );
   return (
     <View style={styles.scope}>
       <Text style={styles.label}>{label}</Text>
       <Switch
-        value={scope === "private"}
+        value={scope === (feishu ? "feishu" : "private")}
         disabled={disabled || scope === null}
-        onValueChange={onChange}
+        onValueChange={change}
         accessibilityLabel={label}
-        testID="hermes-reply-scope"
+        testID={feishu ? "feishu-reply-scope" : "hermes-reply-scope"}
       />
     </View>
   );

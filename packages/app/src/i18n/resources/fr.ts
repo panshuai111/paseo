@@ -132,6 +132,11 @@ export const fr: TranslationResources = {
     },
   },
   composer: {
+    feishu: {
+      replyInFeishu: "Répondre dans Feishu",
+      submissionUnavailable:
+        "Impossible d’envoyer le message avec le réglage de réponse Feishu choisi. Réessayez.",
+    },
     hermes: {
       privateOnly: "Afficher uniquement dans Paseo",
       feishuPlaceholder: "Répondre dans la conversation Feishu d’origine",

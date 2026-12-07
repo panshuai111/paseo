@@ -574,6 +574,7 @@ describe("dispatchComposerAgentMessage", () => {
       client,
       agentId: "agent",
       text: "send attachments",
+      messageId: "saved-submission-id",
       attachments: [
         { kind: "image", metadata: image },
         { kind: "github_pr", item: prItem },
@@ -586,6 +587,7 @@ describe("dispatchComposerAgentMessage", () => {
     const [call] = client.calls;
     expect(call.agentId).toBe("agent");
     expect(call.text).toBe("send attachments");
+    expect(call.options.messageId).toBe("saved-submission-id");
     expect(call.options.images).toEqual([{ data: image.id, mimeType: image.mimeType }]);
     expect(call.options.attachments).toEqual([
       {

@@ -130,6 +130,10 @@ export const ar: TranslationResources = {
     },
   },
   composer: {
+    feishu: {
+      replyInFeishu: "الرد في Feishu",
+      submissionUnavailable: "تعذّر إرسال الرسالة بإعداد الرد المحدد في Feishu. حاول مرة أخرى.",
+    },
     hermes: {
       privateOnly: "العرض في Paseo فقط",
       feishuPlaceholder: "الرد على محادثة Feishu الأصلية",

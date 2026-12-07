@@ -1,6 +1,6 @@
 {
   "id": "feishu-direct",
   "name": "飞书助手 · Paseo",
-  "description": "Route Paseo replies through the team's direct Feishu bridge.",
+  "description": "Deliver final replies from Feishu-linked Paseo conversations.",
   "requirements": { "paseo": ">=0.16.1 <0.17.0" }
 }

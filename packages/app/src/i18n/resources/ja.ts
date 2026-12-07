@@ -131,6 +131,11 @@ export const ja: TranslationResources = {
     },
   },
   composer: {
+    feishu: {
+      replyInFeishu: "Feishu で返信する",
+      submissionUnavailable:
+        "選択した Feishu の返信設定でメッセージを送信できませんでした。もう一度お試しください。",
+    },
     hermes: {
       privateOnly: "Paseo にのみ表示",
       feishuPlaceholder: "元の Feishu チャットに返信",

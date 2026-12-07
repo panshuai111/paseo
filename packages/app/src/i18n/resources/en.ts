@@ -128,6 +128,11 @@ export const en = {
     },
   },
   composer: {
+    feishu: {
+      replyInFeishu: "Reply in Feishu",
+      submissionUnavailable:
+        "Could not submit this message with its selected Feishu reply setting. Try again.",
+    },
     hermes: {
       privateOnly: "Only show in Paseo",
       feishuPlaceholder: "Reply to the original Feishu chat",

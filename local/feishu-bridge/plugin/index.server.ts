@@ -1,59 +1,79 @@
+import { createConnection } from "node:net";
 import { homedir } from "node:os";
 import { join } from "node:path";
-import { createConnection } from "node:net";
 import { defineRpc } from "@getpaseo/plugin";
 import type { PluginServerContext } from "@getpaseo/plugin/server";
 import { z } from "zod";
 
-const response = z.object({
-  status: z.enum(["accepted", "queued", "stale", "rejected", "unknown", "unavailable"]),
-  agentId: z.string().uuid().optional(),
+const pluginAgentInput = z.object({ agentId: z.uuid() });
+const capability = defineRpc({
+  name: "conversation.reply_scope",
+  input: pluginAgentInput,
+  output: z.object({ supported: z.boolean() }),
 });
 const submission = defineRpc({
-  name: "conversation.submit",
-  input: z.object({
-    agentId: z.string().uuid(),
-    submissionId: z.string().uuid(),
-    text: z.string().trim().min(1).max(16_000),
-    scope: z.enum(["private", "feishu"]),
-    mode: z.enum(["send", "queue"]),
-    expectedTurnId: z.string().max(200).optional(),
+  name: "conversation.submit_scoped",
+  input: pluginAgentInput.extend({
+    messageId: z.templateLiteral(["paseo-scope:", z.uuid()]),
+    text: z.string(),
+    images: z.array(z.object({ data: z.string(), mimeType: z.string() })),
+    attachments: z.array(z.json()).optional(),
+    replyInFeishu: z.boolean(),
   }),
-  output: response,
+  output: z.object({ accepted: z.boolean() }),
 });
-
 const socketPath = join(homedir(), ".local/state/paseo-feishu-direct/control.sock");
 
-function submit(request: object): Promise<z.infer<typeof response>> {
+function callBridge(request: object, timeoutMs = 1800): Promise<unknown> {
   return new Promise((resolve) => {
     const socket = createConnection(socketPath);
-    let raw = "";
+    let reply = "";
     socket.setEncoding("utf8");
-    socket.on("connect", () => socket.write(JSON.stringify(request) + "\n"));
-    socket.setTimeout(24_000, () => socket.destroy());
-    socket.on("error", () => resolve({ status: "unavailable" }));
+    socket.once("connect", () => socket.write(JSON.stringify(request) + "\n"));
+    socket.setTimeout(timeoutMs, () => socket.destroy());
     socket.on("data", (chunk: string) => {
-      raw += chunk;
+      reply += chunk;
     });
-    socket.on("end", () => {
+    socket.once("error", () => resolve(null));
+    socket.once("close", () => {
       try {
-        resolve(response.parse(JSON.parse(raw)));
+        resolve(JSON.parse(reply));
       } catch {
-        resolve({ status: "unknown" });
+        resolve(null);
       }
     });
-    socket.on("close", () => resolve({ status: "unknown" }));
   });
 }
 
 export default function register(server: PluginServerContext) {
-  server.handle(submission, async (request, { paseo }) => {
-    const agent = (await paseo.agents.ref(request.agentId).refresh())?.agent;
-    const role = agent?.labels["feishu-bridge.role"];
-    if (!agent || agent.archivedAt || (role !== "conversation" && role !== "private")) {
-      return { status: "rejected" as const };
-    }
-    return submit(request);
+  server.handle(capability, async ({ agentId }, { paseo }) => {
+    const agent = (await paseo.agents.ref(agentId).refresh())?.agent;
+    if (!agent || agent.archivedAt || agent.labels["feishu-bridge.role"] !== "feishu-linked")
+      return { supported: false };
+    const response = await callBridge({ kind: "reply-scope-capability" });
+    return { supported: z.object({ supported: z.literal(true) }).safeParse(response).success };
   });
-  return () => {};
+  server.handle(submission, async (input, { paseo }) => {
+    const agent = (await paseo.agents.ref(input.agentId).refresh())?.agent;
+    if (!agent || agent.archivedAt || agent.labels["feishu-bridge.role"] !== "feishu-linked")
+      return { accepted: false };
+    const response = await callBridge({ kind: "paseo-submit", input }, 10_000);
+    return { accepted: z.object({ accepted: z.literal(true) }).safeParse(response).success };
+  });
+  return server.addHook("agent.turn.after", async ({ agent, turnId, outcome }, { paseo }) => {
+    if (!turnId || agent.background) return;
+    const current = (await paseo.agents.ref(agent.id).refresh())?.agent;
+    if (!current || current.archivedAt || current.labels["feishu-bridge.role"] !== "feishu-linked")
+      return;
+    const request = {
+      kind: "completed-turn",
+      input: { agentId: agent.id, turnId, outcome: outcome.kind },
+    };
+    for (let attempt = 0; attempt < 6; attempt++) {
+      if (z.object({ recorded: z.literal(true) }).safeParse(await callBridge(request)).success)
+        return;
+      await new Promise<void>((resolve) => setTimeout(resolve, (attempt + 1) * 500));
+    }
+    console.warn("Could not record a completed Feishu-linked Paseo turn.");
+  });
 }

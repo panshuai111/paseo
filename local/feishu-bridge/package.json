@@ -7,13 +7,17 @@
     "build": "tsc",
     "typecheck": "tsc --noEmit",
     "start": "node dist/main.js",
-    "test": "vitest run src/bridge.test.ts --bail=1"
+    "test": "vitest run src/bridge.test.ts --bail=1",
+    "start:native": "node native/main.js",
+    "test:native": "node --test native/*.test.mjs",
+    "typecheck:plugin": "tsc --noEmit --skipLibCheck --strict --target ES2023 --module NodeNext plugin/index.server.ts"
   },
   "dependencies": {
     "@getpaseo/client": "0.16.1",
     "@larksuiteoapi/node-sdk": "1.77.0",
+    "@modelcontextprotocol/sdk": "1.29.0",
     "qrcode": "^1.5.4",
-    "zod": "^4.4.3"
+    "zod": "4.4.3"
   },
   "devDependencies": {
     "@types/node": "^22.19.0",

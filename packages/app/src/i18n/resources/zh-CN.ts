@@ -130,6 +130,10 @@ export const zhCN: TranslationResources = {
     },
   },
   composer: {
+    feishu: {
+      replyInFeishu: "在飞书回复",
+      submissionUnavailable: "未能按所选的飞书回复设置提交消息，请重试。",
+    },
     hermes: {
       privateOnly: "仅在 Paseo 显示",
       feishuPlaceholder: "发送给 Hermes，回复会同步到原飞书聊天",

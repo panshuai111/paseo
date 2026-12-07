@@ -9,6 +9,7 @@ import {
   type ComposerEditingSession,
 } from "./editing-session";
 import type { ComposerTextSource } from "./text-source";
+import { useFeishuReplyAvailability, useSendScopedFeishuMessage } from "./feishu-reply";
 import {
   HermesReplyScope,
   useHermesReplyScope,
@@ -1389,7 +1390,24 @@ function ComposerContentImpl({
     directRole === "private" ? "private" : "feishu",
   );
   const submitHermesReply = useHermesReplySubmission(directFeishu ? "feishu-direct" : undefined);
-  const steerOnly = agentState.steerOnly && !hermesReply;
+  const feishuLinked = directRole === "feishu-linked" && !onSubmitMessage;
+  const { scope: feishuScope, changeScope: changeFeishuScope } = useHermesReplyScope(
+    serverId,
+    agentId,
+    feishuLinked,
+    "feishu",
+    "feishu-reply-scope",
+  );
+  const feishuScopeAvailable = useFeishuReplyAvailability({
+    client,
+    serverId,
+    agentId,
+    enabled: feishuLinked,
+    connected: isConnected,
+  });
+  const scopedFeishu = feishuScopeAvailable || (feishuLinked && feishuScope === "private");
+  const sendScopedFeishuMessage = useSendScopedFeishuMessage();
+  const steerOnly = agentState.steerOnly && !hermesReply && !scopedFeishu;
   const hermesPlaceholder = t(
     hermesScope === "private"
       ? "composer.hermes.privatePlaceholder"
@@ -1667,6 +1685,7 @@ function ComposerContentImpl({
         text: string,
         attachments: ComposerAttachment[],
         activeTurnBehavior: "interrupt" | "steer",
+        replyInFeishu?: boolean,
       ) => Promise<void>)
     | null
   >(null);
@@ -1720,7 +1739,7 @@ function ComposerContentImpl({
   }, [focusInput, onFocusInput]);
 
   const submitMessage = useCallback(
-    async (text: string, submitAttachments: ComposerAttachment[]) => {
+    async (text: string, submitAttachments: ComposerAttachment[], replyInFeishu?: boolean) => {
       onMessageSent?.();
       if (onSubmitMessageRef.current) {
         await onSubmitMessageRef.current({ text, attachments: submitAttachments, cwd });
@@ -1734,6 +1753,7 @@ function ComposerContentImpl({
         text,
         submitAttachments,
         steerOnly || appSettings.sendBehavior === "steer" ? "steer" : "interrupt",
+        replyInFeishu,
       );
     },
     [appSettings.sendBehavior, cwd, onMessageSent, steerOnly, t],
@@ -1749,6 +1769,7 @@ function ComposerContentImpl({
       text: string,
       sendAttachments: ComposerAttachment[],
       activeTurnBehavior: "interrupt" | "steer",
+      replyInFeishu?: boolean,
     ) => {
       if (!client) {
         throw new Error(t("workspace.terminal.hostDisconnected"));
@@ -1761,7 +1782,7 @@ function ComposerContentImpl({
             ).turnId ?? undefined)
           : undefined;
       if (steerOnly && !activeTurnId) throw new Error(t("composer.errors.noTurnToSteer"));
-      await dispatchComposerAgentMessage({
+      const message = {
         client,
         agentId: targetAgentId,
         text,
@@ -1774,10 +1795,28 @@ function ComposerContentImpl({
         activeTurnBehavior,
         activeTurnId,
         ...(steerOnly ? { expectedTurnId: activeTurnId } : {}),
-      });
+      };
+      if (replyInFeishu === undefined) {
+        await dispatchComposerAgentMessage(message);
+      } else {
+        await sendScopedFeishuMessage({
+          ...message,
+          serverId,
+          replyInFeishu,
+          submissionError: t("composer.feishu.submissionUnavailable"),
+        });
+      }
       onAttentionPromptSend?.();
     };
-  }, [client, onAttentionPromptSend, serverId, steerOnly, supportsForgeSearch, t]);
+  }, [
+    client,
+    onAttentionPromptSend,
+    sendScopedFeishuMessage,
+    serverId,
+    steerOnly,
+    supportsForgeSearch,
+    t,
+  ]);
 
   useEffect(() => {
     onSubmitMessageRef.current = onSubmitMessage;
@@ -1801,7 +1840,7 @@ function ComposerContentImpl({
     return false;
   });
   const activeSendBehavior = resolveActiveSendBehavior(
-    steerOnly || hermesReply ? "steer" : appSettings.sendBehavior,
+    steerOnly || hermesReply || scopedFeishu ? "steer" : appSettings.sendBehavior,
     hasPendingPermission,
   );
   const hasAgent = agentState.status !== null;
@@ -1851,7 +1890,7 @@ function ComposerContentImpl({
         attachments: outgoingAttachments,
         hasExternalContent,
         allowEmptySubmit,
-        forceSend: hermesReply || steerOnly || forceSend,
+        forceSend: hermesReply || scopedFeishu || steerOnly || forceSend,
         submitBehavior,
         isAgentRunning,
         // Parent-managed submits are still valid submit paths even when the
@@ -1894,7 +1933,14 @@ function ComposerContentImpl({
             }
             return;
           }
-          await submitMessage(submitText, submitAttachments);
+          if (feishuLinked && feishuScope === null) {
+            throw new Error(t("composer.feishu.submissionUnavailable"));
+          }
+          await submitMessage(
+            submitText,
+            submitAttachments,
+            scopedFeishu ? feishuScope === "feishu" : undefined,
+          );
         },
         clearDraft,
         setUserInput: replaceUserInput,
@@ -1918,6 +1964,9 @@ function ComposerContentImpl({
       client,
       hermesReply,
       hermesScope,
+      feishuLinked,
+      feishuScope,
+      scopedFeishu,
       onMessageSent,
       serverId,
       submitHermesReply,
@@ -2154,7 +2203,7 @@ function ComposerContentImpl({
   const isVoiceModeForAgent = resolveIsVoiceModeForAgent(voice, serverId, agentId);
 
   const handleToggleRealtimeVoice = useCallback(() => {
-    if (hermesReply) return;
+    if (hermesReply || (feishuLinked && feishuScope !== "feishu")) return;
     attemptStartRealtimeVoice({
       voice,
       isConnected,
@@ -2163,7 +2212,7 @@ function ComposerContentImpl({
       agentId,
       toastErrorRef,
     });
-  }, [agentId, hasAgent, hermesReply, isConnected, serverId, voice]);
+  }, [agentId, feishuLinked, feishuScope, hasAgent, hermesReply, isConnected, serverId, voice]);
 
   const handleEditQueuedMessage = useCallback(
     (id: string) => {
@@ -2218,6 +2267,10 @@ function ComposerContentImpl({
         commands: pluginClientSlashCommands,
       });
       if (pluginSlashCommand && runPluginClientSlashCommand(pluginSlashCommand)) return;
+      if (scopedFeishu) {
+        void sendMessageWithContent(payload.text, outgoingAttachments, true);
+        return;
+      }
       queueMessage(payload.text, outgoingAttachments);
     },
     [
@@ -2227,6 +2280,7 @@ function ComposerContentImpl({
       buildOutgoingAttachments,
       pluginClientSlashCommands,
       queueMessage,
+      scopedFeishu,
       runClientSlashCommand,
       runPluginClientSlashCommand,
     ],
@@ -2291,7 +2345,7 @@ function ComposerContentImpl({
         isVoiceModeForAgent,
         hasAgent,
         isAgentRunning,
-        showVoice: mode.showVoice && !hermesReply,
+        showVoice: mode.showVoice && !hermesReply && (!feishuLinked || feishuScope === "feishu"),
       }) ? (
         <View style={styles.rightControls}>
           <ComposerVoiceModeButton
@@ -2314,6 +2368,8 @@ function ComposerContentImpl({
       isVoiceModeForAgent,
       isVoiceSwitching,
       hermesReply,
+      feishuLinked,
+      feishuScope,
       mode.showVoice,
       realtimeVoiceButtonStyle,
       t,
@@ -2639,11 +2695,19 @@ function ComposerContentImpl({
     [changeHermesScope],
   );
 
+  const handleFeishuScopeChange = useCallback(
+    (privateOnly: boolean) => {
+      void changeFeishuScope(privateOnly).catch((error: Error) => setSendError(error.message));
+    },
+    [changeFeishuScope],
+  );
+
   const isSubmitLoadingVisible =
     isProcessing || isSubmitLoading || isUploadingFile || pendingNativeImagePastes > 0;
   const isSubmitDisabled =
     isSubmitLoadingVisible ||
     (hermesReply && hermesScope === null) ||
+    (feishuLinked && feishuScope === null) ||
     (waitForForgeAutoAttachOnSubmit && isForgeResolving);
 
   // Disable drops while submitting/uploading: the submit path clears and restores attachments,
@@ -2702,6 +2766,15 @@ function ComposerContentImpl({
                 scope={hermesScope}
                 disabled={!isConnected || isSubmitLoadingVisible}
                 onChange={handleHermesScopeChange}
+              />
+            )}
+
+            {scopedFeishu && !readOnly && (
+              <HermesReplyScope
+                feishu
+                scope={feishuScope}
+                disabled={!isConnected || isSubmitLoadingVisible || isVoiceModeForAgent}
+                onChange={handleFeishuScopeChange}
               />
             )}
 
@@ -2791,7 +2864,7 @@ function ComposerContentImpl({
                   defaultSendBehavior={activeSendBehavior}
                   sendShortcut={hermesReply ? "enter" : appSettings.sendShortcut}
                   onQueue={steerOnly ? undefined : handleQueue}
-                  hostManagedQueue={hermesReply}
+                  hostManagedQueue={hermesReply || scopedFeishu}
                   onSubmitLoadingPress={submitLoadingPressHandler}
                   onKeyPress={handleCommandKeyPress}
                   onSelectionChange={handleSelectionChange}

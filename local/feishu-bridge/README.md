@@ -10,7 +10,9 @@ Git 执行项目可配置 `direct.executionBaseRef`，为每个新任务建立�
 
 入口及执行规则模板分别见 `examples/direct-AGENTS.md` 和 `examples/data-view-AGENTS.md`。如需续接旧任务，可在运行目录内的私有 `direct.handoverFile` 按原飞书路由提供标题、已核验摘要和既有执行会话关联。飞书用户、群策略和机器人凭据配置在服务运行文件里。
 
-Paseo 接话由 `plugin/` 提供。公开消息回到对应飞书原会话，私密消息在同一工作区单独的 Paseo 会话中处理。插件和桥通过 `~/.local/state/paseo-feishu-direct/control.sock` 通信。设置 `PASEO_FEISHU_CLIENT_MODULE` 指向主机部署的 Paseo SDK，以便针对指定回合引导。网页使用仓库的新版资源。
+原生接话入口是 `native/main.js`，配合 `plugin/` 使用。部署模板从 `dist/main.js` 启动，将 `native/` 下的运行模块打包到该目录。插件和桥通过当前服务的 `control.sock` 通信。设置 `PASEO_FEISHU_CLIENT_MODULE` 指向主机部署的 Paseo SDK。
+
+「在飞书回复」默认开启。发送时的选择跟随消息及其执行结果，关闭后本轮内容留在原 Paseo 会话。桥把两端的消息按同一聊天排队，已开始的飞书回合可以完成原消息的回复。
 
 先运行 `dist/main.js --check` 验证原机器人身份和 Paseo 连接。确认旧入口的飞书回合处理结束后，停止它的连接并启动 `paseo-feishu-direct`。确认该服务出现 `feishu.ready` 后检查原机器人实际收发。回滚时先停止该服务，再恢复旧入口。
 

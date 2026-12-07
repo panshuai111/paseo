@@ -130,6 +130,11 @@ export const ko: TranslationResources = {
     },
   },
   composer: {
+    feishu: {
+      replyInFeishu: "Feishu에서 답장",
+      submissionUnavailable:
+        "선택한 Feishu 답장 설정으로 메시지를 보낼 수 없습니다. 다시 시도하세요.",
+    },
     hermes: {
       privateOnly: "Paseo에만 표시",
       feishuPlaceholder: "원래 Feishu 채팅에 답장",
