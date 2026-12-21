@@ -1,3 +1,6 @@
+import { useSidebarCollapsedSectionsStore } from "@/stores/sidebar-collapsed-sections-store";
+import ArrowUp from "lucide-react-native/icons/arrow-up";
+import ArrowDown from "lucide-react-native/icons/arrow-down";
 import { memo, useCallback, useMemo, useState, type Ref } from "react";
 import { router, type Href } from "expo-router";
 import { useTranslation } from "react-i18next";
@@ -638,6 +641,18 @@ function ProjectMenuItems({
   const { t } = useTranslation();
   const toast = useToast();
   const localDaemonServerId = useLocalDaemonServerId();
+  const other = useSidebarCollapsedSectionsStore((state) =>
+    state.otherProjectKeys.has(projectViewKey),
+  );
+  const toggleOther = useSidebarCollapsedSectionsStore((state) => state.toggleOtherProject);
+  const toggleMembership = useCallback(
+    () => toggleOther(projectViewKey),
+    [toggleOther, projectViewKey],
+  );
+  const moveIcon = useMemo(
+    () => <DensityIcon icon={other ? ArrowUp : ArrowDown} size="xs" color="foregroundMuted" />,
+    [other],
+  );
   const handleOpenProjectSettings = useCallback(() => {
     if (!settingsTarget) return;
     router.navigate(buildProjectSettingsRoute(settingsTarget.serverId, settingsTarget.projectId));
@@ -680,6 +695,13 @@ function ProjectMenuItems({
         path={projectPath}
         testID={`sidebar-project-menu-open-folder-${projectViewKey}`}
       />
+      <ContextMenuItem
+        testID={`sidebar-project-menu-toggle-other-${projectViewKey}`}
+        leading={moveIcon}
+        onSelect={toggleMembership}
+      >
+        {other ? t("sidebar.otherProjects.moveOut") : t("sidebar.otherProjects.moveIn")}
+      </ContextMenuItem>
       <ContextMenuItem
         testID={`sidebar-project-menu-remove-${projectViewKey}`}
         leading={trash2LeadingIcon}

@@ -558,6 +558,23 @@ describe("dispatchComposerAgentMessage", () => {
     expect(stream.tail.get("acp-agent") ?? []).toEqual([]);
   });
 
+  it("sends the selected execution identity when a guide must stay on that turn", async () => {
+    const client = createFakeSendClient();
+    await dispatchComposerAgentMessage({
+      client,
+      agentId: "agent",
+      text: "guide the turn",
+      attachments: [],
+      submission: createFakeStream(),
+      activeTurnBehavior: "steer",
+      expectedTurnId: "turn-1",
+    });
+    expect(client.calls[0]?.options).toMatchObject({
+      activeTurnBehavior: "steer",
+      expectedTurnId: "turn-1",
+    });
+  });
+
   it("removes the submitted prompt when the host rejects it", async () => {
     const rejection = new Error("Host rejected prompt");
     const client = createFakeSendClient({ rejection });
@@ -649,6 +666,7 @@ describe("dispatchComposerAgentMessage", () => {
       client,
       agentId: "agent",
       text: "send attachments",
+      messageId: "saved-submission-id",
       attachments: [
         { kind: "image", metadata: image },
         { kind: "github_pr", item: prItem },

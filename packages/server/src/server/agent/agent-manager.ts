@@ -5911,9 +5911,11 @@ export class AgentManager {
     agentId: string,
     prompt: AgentPromptInput,
     options?: AgentPromptSteerOptions,
+    requestedTurnId?: string,
   ): Promise<SteerResult> {
     const agent = this.requireSessionAgent(agentId);
     const expectedTurnId = agent.activeForegroundTurnId ?? agent.activeTurnId;
+    if (requestedTurnId && expectedTurnId !== requestedTurnId) return { status: "unavailable" };
     if (!expectedTurnId || !agent.session.steerActiveTurn) {
       return { status: "unavailable" };
     }

@@ -221,7 +221,30 @@ export const fr: TranslationResources = {
     },
   },
   composer: {
+    feishu: {
+      replyInFeishu: "Répondre dans Feishu",
+      submissionUnavailable:
+        "Impossible d’envoyer le message avec le réglage de réponse Feishu choisi. Réessayez.",
+    },
+    hermes: {
+      privateOnly: "Afficher uniquement dans Paseo",
+      feishuPlaceholder: "Répondre dans la conversation Feishu d’origine",
+      privatePlaceholder: "Envoyer un message à Hermes uniquement dans Paseo",
+      queueRequired:
+        "Un tour utilise une autre destination ou des messages sont en attente. Utilisez le raccourci de mise en file ou appuyez longuement sur Envoyer sur mobile.",
+      stale:
+        "Le tour actif de Hermes a changé. Vérifiez la conversation avant de renvoyer le message.",
+      privateUnavailable: "Hermes n’a pas pu ouvrir de contexte privé pour cette conversation.",
+      unavailable: "La passerelle Hermes ou les paramètres de réponse sont indisponibles.",
+      rejected: "Hermes n’a pas accepté ce message.",
+      unknown: "Paseo n’a pas reçu de confirmation. Vérifiez la conversation avant de réessayer.",
+      textOnly:
+        "Vous pouvez envoyer jusqu’à 16 000 caractères de texte. Les commandes et les pièces jointes sont indisponibles.",
+      queued: "Mis en file pour Hermes",
+      scopeSaveFailed: "Impossible d’enregistrer la destination de la réponse.",
+    },
     placeholders: {
+      steerOnly: "Guider la tâche en cours",
       desktop: "Écrivez à l’agent, mentionnez des @fichiers ou utilisez les /commandes et /skills",
       mobile: "Message, @fichiers, /commandes",
       fallback: "Message…",
@@ -1489,8 +1512,12 @@ export const fr: TranslationResources = {
         none: "Masqué",
       },
       hostFilter: {
+        allShort: "Tous",
+        shortLabel: "Nom de l’onglet",
+        automatic: "Automatique",
         label: "Hôte",
         all: "Tous les hôtes",
+        selected: "{{total}} hôtes sélectionnés",
       },
       projectFilter: {
         label: "Projet",
@@ -1506,6 +1533,11 @@ export const fr: TranslationResources = {
       unarchive: "Désarchiver",
       unarchiving: "Désarchivage",
       showAll: "Tout afficher",
+    },
+    otherProjects: {
+      title: "Autres projets",
+      moveIn: "Déplacer vers Autres projets",
+      moveOut: "Retirer de Autres projets",
     },
     pinned: {
       title: "Épinglés",

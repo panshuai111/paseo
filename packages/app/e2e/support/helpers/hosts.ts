@@ -171,21 +171,18 @@ export async function openSidebarDisplayPreferences(page: Page): Promise<void> {
   });
 }
 
-// Host filters live a page below the display-preferences root, so the filter rows only exist
-// after walking into that branch.
 export async function openSidebarHostFilter(page: Page): Promise<void> {
-  await openSidebarDisplayPreferences(page);
-  await page.getByTestId("sidebar-display-host-filter").click();
+  await page.getByTestId("sidebar-host-filter-trigger").click();
 }
 
 // A host's filter row carries a status dot on the left next to its label.
 export async function expectHostFilterRow(page: Page, serverId: string): Promise<void> {
-  await expect(page.getByTestId(`sidebar-host-filter-${serverId}`)).toBeVisible();
+  await expect(page.getByTestId(`sidebar-host-filter-item-${serverId}`)).toBeVisible();
   await expect(page.getByTestId(`sidebar-host-filter-status-${serverId}`)).toBeVisible();
 }
 
 export async function toggleHostFilter(page: Page, serverId: string): Promise<void> {
-  await page.getByTestId(`sidebar-host-filter-${serverId}`).click();
+  await page.getByTestId(`sidebar-host-filter-item-${serverId}`).click();
 }
 
 export async function selectAllHostsFilter(page: Page): Promise<void> {

@@ -96,7 +96,8 @@ import { useUnarchiveAgent } from "@/hooks/use-unarchive-agent";
 import { createProjectIconTarget } from "@/projects/icon-target";
 import { useProjectIcons } from "@/projects/icons";
 import { OverlayLayerProvider, useGlobalOverlayLayer } from "@/lib/overlay-root";
-import { useHostRuntimeConnectionStatuses, useHosts } from "@/runtime/host-runtime";
+import { useHostScope } from "@/components/hosts/host-scope-menu";
+import { useHostRuntimeConnectionStatuses } from "@/runtime/host-runtime";
 import { useHydratedWorkspaceServerIds } from "@/stores/session-store-hooks";
 import { useKeyboardShortcutsStore } from "@/stores/keyboard-shortcuts-store";
 import { useSidebarViewStore } from "@/stores/sidebar-view-store";
@@ -288,7 +289,7 @@ function useWorkspaceRows(open: boolean): WorkspaceRows {
     unownedWorkspaces,
     isLoading: projectsLoading,
   } = useProjects({ enabled: open });
-  const hosts = useHosts();
+  const { hosts, serverIds } = useHostScope();
   const workspacesArriving = useWorkspacesArriving(open, hosts);
   const showHost = hosts.length > 1;
   const iconTargets = useMemo(
@@ -296,6 +297,7 @@ function useWorkspaceRows(open: boolean): WorkspaceRows {
       open
         ? projects.flatMap((project) =>
             project.hosts.flatMap((host) => {
+              if (serverIds.length && !serverIds.includes(host.serverId)) return [];
               const target = createProjectIconTarget({
                 projectViewKey: project.viewKey,
                 placement: { ...host, iconWorkingDir: host.repoRoot },
@@ -304,7 +306,7 @@ function useWorkspaceRows(open: boolean): WorkspaceRows {
             }),
           )
         : [],
-    [open, projects],
+    [open, projects, serverIds],
   );
   const iconDataByProjectViewKey = useProjectIcons({ projects: iconTargets });
 
@@ -335,6 +337,7 @@ function useWorkspaceRows(open: boolean): WorkspaceRows {
         iconDataUri: iconDataByProjectViewKey.get(project.viewKey) ?? null,
       };
       for (const host of project.hosts) {
+        if (serverIds.length && !serverIds.includes(host.serverId)) continue;
         for (const workspace of host.workspaces) {
           if (workspace.archivingAt) continue;
           const key = `${host.serverId}:${workspace.id}`;
@@ -365,6 +368,7 @@ function useWorkspaceRows(open: boolean): WorkspaceRows {
       }
     }
     for (const { serverId, serverName, workspace } of unownedWorkspaces) {
+      if (serverIds.length && !serverIds.includes(serverId)) continue;
       if (workspace.archivingAt) continue;
       const key = `${serverId}:${workspace.id}`;
       rows.push(
@@ -389,7 +393,7 @@ function useWorkspaceRows(open: boolean): WorkspaceRows {
     }
     previousRows.current = nextRows;
     return rows;
-  }, [agents, iconDataByProjectViewKey, open, projects, showHost, unownedWorkspaces]);
+  }, [agents, iconDataByProjectViewKey, open, projects, showHost, unownedWorkspaces, serverIds]);
 
   const archivedResult = useMemo(() => {
     const hostLabels = new Map(hosts.map((host) => [host.serverId, host.label]));
@@ -2433,6 +2437,11 @@ const styles = StyleSheet.create((theme) => ({
     outlineWidth: 0,
   },
   growingInput: { flex: 1, minWidth: 0 },
+  hostScopeLabel: {
+    maxWidth: "32%",
+    color: theme.colors.foregroundMuted,
+    fontSize: theme.fontSize.sm,
+  },
   searchRow: { flexDirection: "row", alignItems: "center", gap: theme.spacing[2] },
   fileSearchStatus: { width: 14, height: 14, alignItems: "center", justifyContent: "center" },
   results: { flex: 1 },

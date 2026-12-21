@@ -1,3 +1,4 @@
+import { HostScopeMenu } from "@/components/hosts/host-scope-menu";
 import { router, usePathname } from "expo-router";
 import { SidebarViewSlot } from "@/plugins/sidebar-view";
 import { useAddHost } from "@/hosts/add-host";
@@ -399,6 +400,7 @@ export const LeftSidebar = memo(function LeftSidebar({ active }: { active: boole
         <>
           {!isCompactLayout ? <DesktopSidebarNavRows onBeforeNavigate={closeSidebar} /> : null}
 
+          <HostScopeMenu variant="sidebar" testID="sidebar-host-filter" />
           <SidebarListTopScrimProvider height={desktopTopScrimHeight}>
             <SidebarWorkspaceBody
               active={active}

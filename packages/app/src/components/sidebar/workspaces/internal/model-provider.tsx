@@ -445,6 +445,10 @@ function useSidebarFilteredData(options: {
   const reconcileLabelFilter = useSidebarViewStore((state) => state.reconcileLabelFilter);
   const { hosts: labelHosts } = useWorkspaceLabelProjection();
 
+  const otherProjectKeys = useSidebarCollapsedSectionsStore((state) => state.otherProjectKeys);
+  const collapsedOtherProjects = useSidebarCollapsedSectionsStore(
+    (state) => state.collapsedOtherProjects,
+  );
   const collapsedProjectKeys = useSidebarCollapsedSectionsStore(
     (state) => state.collapsedProjectKeys,
   );
@@ -583,6 +587,8 @@ function useSidebarFilteredData(options: {
     hasActiveProjectFilter,
     hasActiveLabelFilter,
     resolvedProjectFilters,
+    otherProjectKeys,
+    collapsedOtherProjects,
     collapsedProjectKeys,
     collapsedWorkspaceGroupKeys,
     pinnedCollapsed,
@@ -794,6 +800,8 @@ function SidebarVisualProducerCore({
           workspaceSortSupported: data.list.workspaceSortSupported,
           pinnedCollapsed: data.pinnedCollapsed,
           workspacesCollapsed: data.workspacesCollapsed,
+          otherProjectKeys: data.otherProjectKeys,
+          collapsedOtherProjects: data.collapsedOtherProjects,
           collapsedProjectKeys: data.collapsedProjectKeys,
           collapsedWorkspaceGroupKeys: data.collapsedWorkspaceGroupKeys,
           t,
@@ -815,6 +823,8 @@ function SidebarVisualProducerCore({
       badges,
       capabilities,
       connected,
+      data.otherProjectKeys,
+      data.collapsedOtherProjects,
       data.collapsedProjectKeys,
       data.collapsedWorkspaceGroupKeys,
       data.filteredProjects,
@@ -912,6 +922,8 @@ function SidebarShortcutProducer({ stores }: { stores: SidebarModelStores }): nu
           workspaceSortSupported: data.list.workspaceSortSupported,
           pinnedCollapsed: data.pinnedCollapsed,
           workspacesCollapsed: data.workspacesCollapsed,
+          otherProjectKeys: data.otherProjectKeys,
+          collapsedOtherProjects: data.collapsedOtherProjects,
           collapsedProjectKeys: data.collapsedProjectKeys,
           collapsedWorkspaceGroupKeys: data.collapsedWorkspaceGroupKeys,
           t,
@@ -919,6 +931,8 @@ function SidebarShortcutProducer({ stores }: { stores: SidebarModelStores }): nu
         stores.shortcutStore.getSnapshot().shortcutModel,
       ),
     [
+      data.otherProjectKeys,
+      data.collapsedOtherProjects,
       data.collapsedProjectKeys,
       data.collapsedWorkspaceGroupKeys,
       data.filteredProjects,

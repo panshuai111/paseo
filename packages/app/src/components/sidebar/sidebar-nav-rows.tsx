@@ -1,3 +1,4 @@
+import { useSidebarViewStore } from "@/stores/sidebar-view-store";
 import { router } from "expo-router";
 import { useCallback, useMemo, useRef } from "react";
 import { View, type StyleProp, type ViewStyle } from "react-native";
@@ -56,6 +57,9 @@ export function resolveOpenNewWorkspaceRoute(
   serverId: string | null,
   workspaceId: string | null,
 ) {
+  const filters = useSidebarViewStore.getState().hostFilters;
+  if (filters.length === 1 && filters[0] !== serverId)
+    return buildNewWorkspaceRoute({ serverId: filters[0] });
   if (!serverId) {
     return buildNewWorkspaceRoute();
   }

@@ -45,12 +45,14 @@ export const HOST_BADGE_DISPLAYS: readonly HostBadgeDisplay[] = ["name", "icon",
  *   remote) without baking runtime facts at parse time.
  */
 export interface HostAppearance {
+  shortLabel?: string;
   color: HostColor;
   icon?: string;
   badgeDisplay: HostBadgeDisplay | null;
 }
 
 const StoredHostAppearanceSchema = z.strictObject({
+  shortLabel: z.string().trim().optional(),
   color: z.enum(["none", ...IDENTITY_COLOR_NAMES]),
   // Optional loose string on disk so untouched hosts stay readable after a downgrade and an icon
   // added by a newer build survives read/write instead of being dropped or overwritten.
@@ -63,6 +65,7 @@ export const HostAppearanceSchema = StoredHostAppearanceSchema.transform(
     const icon = value.icon?.trim();
     return {
       color: value.color,
+      ...(value.shortLabel ? { shortLabel: value.shortLabel } : {}),
       ...(icon ? { icon } : {}),
       badgeDisplay: value.badgeDisplay,
     };

@@ -1,3 +1,9 @@
+import {
+  ReplySuggestionRequestSchema,
+  ReplySuggestionCancelRequestSchema,
+  ReplySuggestionResponseSchema,
+  ReplySuggestionCancelResponseSchema,
+} from "./reply-suggestions.js";
 import { AgentMessageSchema } from "./agent-message.js";
 import {
   AgentQueueCollection,
@@ -584,6 +590,8 @@ const AgentCapabilityFlagsSchema: z.ZodType<AgentCapabilityFlags> = z
     supportsRewindFiles: z.boolean().optional().default(false),
     // COMPAT(rewind): added in v0.1.X, drop when floor >= v0.1.X.
     supportsRewindBoth: z.boolean().optional().default(false),
+    steerOnly: z.boolean().optional(),
+    supportsReplySuggestions: z.boolean().optional(),
   })
   .catchall(z.boolean());
 
@@ -1774,6 +1782,7 @@ export const SendAgentMessageRequestSchema = z.object({
   messageId: z.string().optional(), // Client-provided ID for deduplication
   /** Non-agent senders default to interrupt; agent senders default to queue. */
   activeTurnBehavior: AgentActiveTurnBehaviorSchema.optional(),
+  expectedTurnId: z.string().min(1).optional(),
   images: z.array(ImageAttachmentSchema).optional(),
   attachments: AgentAttachmentsSchema,
 });
@@ -4225,6 +4234,8 @@ export const SessionInboundMessageSchema = z.discriminatedUnion("type", [
   AgentQueuePromoteRequestMessageSchema,
   ProviderSubagentTimelineRequestMessageSchema,
   SetAgentTimelineSubscriptionRequestMessageSchema,
+  ReplySuggestionRequestSchema,
+  ReplySuggestionCancelRequestSchema,
   AgentForkContextRequestMessageSchema,
   SetAgentModeRequestMessageSchema,
   SetAgentModelRequestMessageSchema,
@@ -4633,6 +4644,7 @@ export const ServerInfoStatusPayloadSchema = z
         pluginTimelineItems: z.boolean().optional(),
         // COMPAT(pluginSubscriptions): added in v0.15.0, remove gate after 2027-05-02.
         pluginSubscriptions: z.boolean().optional(),
+        replySuggestions: z.boolean().optional(),
         // COMPAT(pluginNotifications): added in v0.18.0, remove gate after 2027-06-01.
         pluginNotifications: z.boolean().optional(),
         // COMPAT(tunnelProviders): added in v0.18.0, remove gate after 2027-06-01.
@@ -8749,6 +8761,8 @@ export const SessionOutboundMessageSchema = z.discriminatedUnion("type", [
   ArchivedAgentHeadUpdateMessageSchema,
   SetAgentTimelineSubscriptionResponseMessageSchema,
   AgentAttentionRequiredMessageSchema,
+  ReplySuggestionResponseSchema,
+  ReplySuggestionCancelResponseSchema,
   AgentForkContextResponseMessageSchema,
   CancelAgentResponseMessageSchema,
   ClearAgentAttentionResponseMessageSchema,

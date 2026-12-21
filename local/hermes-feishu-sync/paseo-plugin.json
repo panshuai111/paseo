@@ -1,0 +1,6 @@
+{
+  "id": "hermes-feishu-sync",
+  "name": "Hermes · 飞书",
+  "description": "Read and continue Hermes Feishu conversations from Paseo.",
+  "requirements": { "paseo": ">=0.22.1 <0.23.0" }
+}

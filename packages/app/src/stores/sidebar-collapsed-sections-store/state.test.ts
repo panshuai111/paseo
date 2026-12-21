@@ -8,6 +8,8 @@ import {
   serializeCollapsedProjects,
   setProjectCollapsed,
   toggleArchivedExpanded,
+  toggleOtherProject,
+  toggleOtherProjectsCollapsed,
   togglePinnedCollapsed,
   toggleProjectCollapsed,
   toggleWorkspaceGroupCollapsed,
@@ -16,6 +18,8 @@ import {
 
 function emptyState(): CollapsedProjectsState {
   return {
+    otherProjectKeys: new Set(),
+    collapsedOtherProjects: true,
     collapsedProjectKeys: new Set(),
     collapsedWorkspaceGroupKeys: new Set(),
     collapsedPinned: false,
@@ -40,6 +44,7 @@ describe("sidebar collapsed projects transitions", () => {
 
   it("serializes collapsed project keys for preference storage", () => {
     const state: CollapsedProjectsState = {
+      ...emptyState(),
       collapsedProjectKeys: new Set(["project-a", "project-b"]),
       collapsedWorkspaceGroupKeys: new Set(["running"]),
       collapsedPinned: true,
@@ -49,6 +54,8 @@ describe("sidebar collapsed projects transitions", () => {
     };
 
     expect(serializeCollapsedProjects(state)).toEqual({
+      otherProjectKeys: [],
+      collapsedOtherProjects: true,
       collapsedProjectKeys: ["project-a", "project-b"],
       collapsedWorkspaceGroupKeys: ["running"],
       collapsedPinned: true,
@@ -78,6 +85,28 @@ describe("sidebar collapsed projects transitions", () => {
 
     const restored = mergePersistedCollapsedProjects({ expandedArchived: true }, emptyState());
     expect(restored.expandedArchived).toBe(true);
+  });
+
+  it("restores Other projects membership and both levels of collapse independently", () => {
+    const initial = mergePersistedCollapsedProjects(
+      { collapsedProjectKeys: ["project-a"] },
+      emptyState(),
+    );
+    expect(initial.collapsedOtherProjects).toBe(true);
+
+    const moved = toggleOtherProject(initial, "project-a");
+    const expanded = toggleOtherProjectsCollapsed(moved);
+    const restored = mergePersistedCollapsedProjects(
+      serializeCollapsedProjects(expanded),
+      emptyState(),
+    );
+    expect(restored.otherProjectKeys).toEqual(new Set(["project-a"]));
+    expect(restored.collapsedOtherProjects).toBe(false);
+    expect(restored.collapsedProjectKeys).toEqual(new Set(["project-a"]));
+
+    const movedOut = toggleOtherProject(restored, "project-a");
+    expect(movedOut.otherProjectKeys.size).toBe(0);
+    expect(movedOut.collapsedProjectKeys).toEqual(new Set(["project-a"]));
   });
 
   it("rejects the complete value when a persisted project key is invalid", () => {

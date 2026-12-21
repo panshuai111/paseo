@@ -213,6 +213,8 @@ export interface MessageInputProps {
   sendShortcut: SendShortcut;
   /** Callback for queue button when agent is running */
   onQueue?: (payload: MessagePayload) => void;
+  /** Use the explicit queue shortcut on any turn and let the host submission own the draft. */
+  hostManagedQueue?: boolean;
   /** Optional handler used when submit button is in loading state. */
   onSubmitLoadingPress?: () => void;
   /** Intercept key press events before default handling. Return true to prevent default. */
@@ -482,6 +484,7 @@ interface DesktopKeyPressContext {
   isSubmitDisabled: boolean;
   isSubmitLoading: boolean;
   disabled: boolean;
+  hostManagedQueue: boolean;
   handleAlternateSendAction: () => void;
   handleDefaultSendAction: () => void;
 }
@@ -505,7 +508,6 @@ function handleDesktopKeyPressImpl(
   }
 
   if (event.nativeEvent.key !== "Enter") return;
-
   const action = resolveMessageInputEnterAction({
     submitOnEnter: ctx.submitOnEnter,
     sendShortcut: ctx.sendShortcut,
@@ -514,6 +516,7 @@ function handleDesktopKeyPressImpl(
     ctrlKey: ctrlKey ?? false,
     isAgentRunning: ctx.isAgentRunning,
     onQueue: ctx.onQueue,
+    hostManagedQueue: ctx.hostManagedQueue,
   });
   if (action === null) return;
 
@@ -1121,6 +1124,7 @@ interface QueueMessageContext {
   attachments: ComposerAttachment[];
   cwd: string;
   onQueue: ((payload: MessagePayload) => void) | undefined;
+  hostManagedQueue: boolean;
   replaceText: (text: string) => void;
   onMinimizeHeight: () => void;
   exitFullscreen: () => void;
@@ -1132,8 +1136,10 @@ function queueMessageImpl(ctx: QueueMessageContext): void {
   if (!trimmed && ctx.attachments.length === 0) return;
   ctx.exitFullscreen();
   ctx.onQueue({ text: trimmed, attachments: ctx.attachments, cwd: ctx.cwd });
-  ctx.replaceText("");
-  ctx.onMinimizeHeight();
+  if (!ctx.hostManagedQueue) {
+    ctx.replaceText("");
+    ctx.onMinimizeHeight();
+  }
 }
 
 function computeIsRealtimeVoiceForAgent(
@@ -1253,6 +1259,7 @@ interface ResolvedMessageInputProps {
   defaultSendBehavior: "interrupt" | "steer" | "queue";
   sendShortcut: SendShortcut;
   onQueue: ((payload: MessagePayload) => void) | undefined;
+  hostManagedQueue: boolean;
   onSubmitLoadingPress: (() => void) | undefined;
   onKeyPressCallback: ((event: ComposerKeyPressEvent) => boolean) | undefined;
   onSelectionChangeCallback: ((selection: { start: number; end: number }) => void) | undefined;
@@ -1302,6 +1309,7 @@ function resolveMessageInputProps(props: MessageInputProps): ResolvedMessageInpu
     defaultSendBehavior: props.defaultSendBehavior,
     sendShortcut: props.sendShortcut,
     onQueue: props.onQueue,
+    hostManagedQueue: props.hostManagedQueue ?? false,
     onSubmitLoadingPress: props.onSubmitLoadingPress,
     onKeyPressCallback: props.onKeyPress,
     onSelectionChangeCallback: props.onSelectionChange,
@@ -1385,6 +1393,7 @@ export const MessageInput = forwardRef<MessageInputRef, MessageInputProps>(
       defaultSendBehavior,
       sendShortcut,
       onQueue,
+      hostManagedQueue,
       onSubmitLoadingPress,
       onKeyPressCallback,
       onSelectionChangeCallback,
@@ -1876,11 +1885,20 @@ export const MessageInput = forwardRef<MessageInputRef, MessageInputProps>(
           attachments,
           cwd,
           onQueue,
+          hostManagedQueue,
           replaceText,
           onMinimizeHeight: minimizeInputHeight,
           exitFullscreen,
         }),
-      [attachments, cwd, onQueue, replaceText, minimizeInputHeight, exitFullscreen],
+      [
+        attachments,
+        cwd,
+        onQueue,
+        hostManagedQueue,
+        replaceText,
+        minimizeInputHeight,
+        exitFullscreen,
+      ],
     );
 
     const handleDefaultSendAction = useCallback(() => {
@@ -1898,18 +1916,27 @@ export const MessageInput = forwardRef<MessageInputRef, MessageInputProps>(
 
     const handleAlternateSendAction = useCallback(() => {
       runAlternateSendAction({
+        hostManagedQueue,
         defaultSendBehavior,
         isAgentRunning,
         onQueue,
         handleSendMessage,
         handleQueueMessage,
       });
-    }, [defaultSendBehavior, isAgentRunning, handleSendMessage, handleQueueMessage, onQueue]);
+    }, [
+      defaultSendBehavior,
+      isAgentRunning,
+      handleSendMessage,
+      handleQueueMessage,
+      onQueue,
+      hostManagedQueue,
+    ]);
 
     const alternateSendAction = resolveAlternateSendAction({
       defaultSendBehavior,
       isAgentRunning,
       onQueue,
+      hostManagedQueue,
     });
 
     const handleLongPressSend = useCallback(() => {
@@ -1970,6 +1997,7 @@ export const MessageInput = forwardRef<MessageInputRef, MessageInputProps>(
           isSubmitDisabled,
           isSubmitLoading,
           disabled,
+          hostManagedQueue,
           handleAlternateSendAction,
           handleDefaultSendAction,
         });
@@ -1984,6 +2012,7 @@ export const MessageInput = forwardRef<MessageInputRef, MessageInputProps>(
         isSubmitDisabled,
         isSubmitLoading,
         disabled,
+        hostManagedQueue,
         handleAlternateSendAction,
         handleDefaultSendAction,
       ],

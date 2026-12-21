@@ -217,11 +217,33 @@ export const en = {
     },
   },
   composer: {
+    feishu: {
+      replyInFeishu: "Reply in Feishu",
+      submissionUnavailable:
+        "Could not submit this message with its selected Feishu reply setting. Try again.",
+    },
+    hermes: {
+      privateOnly: "Only show in Paseo",
+      feishuPlaceholder: "Reply to the original Feishu chat",
+      privatePlaceholder: "Message Hermes in Paseo only",
+      queueRequired:
+        "A turn with a different reply scope is running, or messages are waiting. Use the queue shortcut or long-press Send on mobile.",
+      stale: "The active Hermes turn changed. Check the conversation before sending again.",
+      privateUnavailable: "Hermes could not open a private context for this conversation.",
+      unavailable: "The Hermes gateway or reply settings are unavailable.",
+      rejected: "Hermes did not accept this message.",
+      unknown: "Paseo did not receive a receipt. Check the conversation before retrying.",
+      textOnly:
+        "Send up to 16,000 characters of text. Commands and input attachments are unsupported.",
+      queued: "Queued for Hermes",
+      scopeSaveFailed: "Could not save the reply scope.",
+    },
     placeholders: {
       desktop: "Message the agent, tag @files, or use /commands and /skills",
       mobile: "Message, @files, /commands",
       fallback: "Message...",
       terminal: "Prompt",
+      steerOnly: "Add guidance for the running task",
     },
     input: {
       accessibilityLabel: "Message agent...",
@@ -1469,8 +1491,12 @@ export const en = {
         none: "Hidden",
       },
       hostFilter: {
+        allShort: "All",
+        shortLabel: "Tab label",
+        automatic: "Automatic",
         label: "Host",
         all: "All hosts",
+        selected: "{{total}} hosts selected",
       },
       projectFilter: {
         label: "Project",
@@ -1486,6 +1512,11 @@ export const en = {
       unarchive: "Unarchive",
       unarchiving: "Unarchiving",
       showAll: "Show all",
+    },
+    otherProjects: {
+      title: "Other projects",
+      moveIn: "Move to Other projects",
+      moveOut: "Move out of Other projects",
     },
     pinned: {
       title: "Pinned",

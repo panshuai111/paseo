@@ -10,6 +10,8 @@ import {
   serializeCollapsedProjects,
   setProjectCollapsed,
   toggleArchivedExpanded,
+  toggleOtherProject,
+  toggleOtherProjectsCollapsed,
   togglePinnedCollapsed,
   togglePluginsCollapsed,
   toggleWorkspacesCollapsed,
@@ -18,6 +20,8 @@ import {
 } from "./state";
 
 interface SidebarCollapsedSectionsState extends CollapsedProjectsState {
+  toggleOtherProject: (key: string) => void;
+  toggleOtherProjectsCollapsed: () => void;
   toggleProjectCollapsed: (projectKey: string) => void;
   setProjectCollapsed: (projectKey: string, collapsed: boolean) => void;
   toggleWorkspaceGroupCollapsed: (workspaceGroupKey: string) => void;
@@ -30,12 +34,16 @@ interface SidebarCollapsedSectionsState extends CollapsedProjectsState {
 export const useSidebarCollapsedSectionsStore = create<SidebarCollapsedSectionsState>()(
   persist<SidebarCollapsedSectionsState, [], [], PersistedCollapsedProjects>(
     (set) => ({
+      otherProjectKeys: new Set(),
+      collapsedOtherProjects: true,
       collapsedProjectKeys: new Set(),
       collapsedWorkspaceGroupKeys: new Set(),
       collapsedPinned: false,
       collapsedWorkspaces: false,
       collapsedPlugins: false,
       expandedArchived: false,
+      toggleOtherProject: (key) => set((state) => toggleOtherProject(state, key)),
+      toggleOtherProjectsCollapsed: () => set(toggleOtherProjectsCollapsed),
       toggleProjectCollapsed: (projectKey) =>
         set((state) => toggleProjectCollapsed(state, projectKey)),
       setProjectCollapsed: (projectKey, collapsed) =>

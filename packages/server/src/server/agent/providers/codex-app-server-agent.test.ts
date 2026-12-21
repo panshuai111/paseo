@@ -11132,6 +11132,54 @@ describe("legacy empty additions", () => {
   });
 });
 
+describe("reply suggestion isolation", () => {
+  test("keeps prediction output and permissions out of the original conversation", async () => {
+    const appServer = createFakeCodexAppServer({
+      "thread/unsubscribe": () => ({ status: "unsubscribed" }),
+      "thread/delete": () => ({}),
+      "turn/start": (params) =>
+        (params as { threadId?: string }).threadId === "forked-thread"
+          ? { turn: { id: "fork-turn" } }
+          : {},
+    });
+    const provider = createProviderWithFakeAppServer(appServer);
+    const session = await provider.createSession(createConfig());
+    const events: AgentStreamEvent[] = [];
+    session.subscribe((event) => events.push(event));
+    try {
+      const original = session.run("Explain Git branches");
+      await appServer.waitForTurnStart();
+      appServer.says({ threadId: "thread-1", text: "A branch is a separate line of work." });
+      appServer.completeTurn();
+      await original;
+      const eventCount = events.length;
+      const originalPersistence = session.describePersistence();
+      if (!session.suggestReply) throw new Error("Missing Codex suggestion capability");
+      const prediction = session.suggestReply({
+        prompt: "Predict a follow-up",
+        signal: new AbortController().signal,
+      });
+      await appServer.waitForRequest("thread/fork");
+      await appServer.waitForTurnStart();
+      appServer.says({
+        threadId: "forked-thread",
+        text: '{"suggestion":"Can you show an example?"}',
+      });
+      appServer.completeTurn({ threadId: "forked-thread" });
+      await expect(prediction).resolves.toBe("Can you show an example?");
+      expect(session.id).toBe("thread-1");
+      expect(session.describePersistence()).toEqual(originalPersistence);
+      expect(events.slice(eventCount)).toEqual([]);
+      expect(session.getPendingPermissions()).toEqual([]);
+      expect(
+        appServer.requests().filter((request) => request.method === "thread/unsubscribe"),
+      ).toEqual([expect.objectContaining({ params: { threadId: "forked-thread" } })]);
+    } finally {
+      await session.close();
+    }
+  });
+});
+
 describe("Codex interrupt recovery", () => {
   function countMethodRequests(server: FakeCodexAppServer, method: string): number {
     return server.requests().filter((request) => request.method === method).length;

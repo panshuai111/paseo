@@ -36,9 +36,34 @@ describe("sidebar view store", () => {
       showBackground: false,
       groupMode: "project",
       hostFilters: [],
+      hostTabOrder: [],
       projectFilters: [],
       labelFilter: { labels: [] },
     });
+  });
+
+  it("retains tab order across filter changes and removes forgotten hosts even when showing all", () => {
+    const store = useSidebarViewStore.getState();
+    store.toggleHostFilter("a");
+    store.toggleHostFilter("b");
+    store.setHostTabOrder(["c", "b", "a"]);
+    expect(useSidebarViewStore.getState().hostFilters).toEqual(["a", "b"]);
+    store.clearHostFilters();
+    store.reconcileHostFilters(["a", "c", "d"]);
+    expect(useSidebarViewStore.getState().hostTabOrder).toEqual(["c", "a"]);
+    expect(migrateSidebarViewState({ hostTabOrder: ["c", "a"] }).hostTabOrder).toEqual(["c", "a"]);
+  });
+
+  it("replaces a multi-selection with one host and keeps it selected on repeat presses", () => {
+    const store = useSidebarViewStore.getState();
+    store.toggleHostFilter("host-a");
+    store.toggleHostFilter("host-b");
+    store.selectHostFilter("host-b");
+    expect(useSidebarViewStore.getState().hostFilters).toEqual(["host-b"]);
+    store.selectHostFilter("host-b");
+    expect(useSidebarViewStore.getState().hostFilters).toEqual(["host-b"]);
+    store.clearHostFilters();
+    expect(useSidebarViewStore.getState().hostFilters).toEqual([]);
   });
 
   it("toggles multiple hosts into and out of the filter", () => {
@@ -90,6 +115,7 @@ describe("sidebar view store", () => {
       showBackground: false,
       groupMode: "status",
       hostFilters: [],
+      hostTabOrder: [],
       projectFilters: [],
       labelFilter: { labels: [] },
     });
@@ -106,6 +132,7 @@ describe("sidebar view store", () => {
       showBackground: false,
       groupMode: "status",
       hostFilters: ["host-a"],
+      hostTabOrder: [],
       projectFilters: [],
       labelFilter: { labels: [] },
     });
@@ -122,6 +149,7 @@ describe("sidebar view store", () => {
       showBackground: false,
       groupMode: "status",
       hostFilters: ["host-a", "host-b"],
+      hostTabOrder: [],
       projectFilters: [],
       labelFilter: { labels: [] },
     });
@@ -234,6 +262,7 @@ describe("sidebar view store", () => {
       showBackground: false,
       groupMode: "project",
       hostFilters: ["host-a"],
+      hostTabOrder: [],
       projectFilters: ["project-a", "project-b"],
       labelFilter: { labels: [] },
     });
@@ -245,6 +274,7 @@ describe("sidebar view store", () => {
       showBackground: false,
       groupMode: "project",
       hostFilters: [],
+      hostTabOrder: [],
       projectFilters: [],
       labelFilter: { labels: [] },
     });

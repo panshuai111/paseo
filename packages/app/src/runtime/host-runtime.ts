@@ -2816,6 +2816,13 @@ export class HostRuntimeStore {
     });
   }
 
+  async setHostShortLabel(serverId: string, label: string): Promise<void> {
+    await this.updateHostAppearance(serverId, (host) => ({
+      ...host,
+      appearance: { ...host.appearance, shortLabel: label.trim() || undefined },
+    }));
+  }
+
   async setHostBadgeDisplay(serverId: string, badgeDisplay: HostBadgeDisplay): Promise<void> {
     await this.updateHostAppearance(serverId, (host) => ({
       ...host,
@@ -3805,6 +3812,7 @@ export interface HostMutations {
     label?: string;
   }) => Promise<{ profile: HostProfile; serverId: string; hostname: string | null }>;
   beginLinkPairing: () => LinkPairing;
+  setHostShortLabel: (serverId: string, label: string) => Promise<void>;
   renameHost: (serverId: string, label: string) => Promise<void>;
   setHostPassword: (serverId: string, password: string) => Promise<void>;
   submitHostPassword: (serverId: string, password: string) => Promise<HostPasswordSubmissionResult>;
@@ -3823,6 +3831,7 @@ export function useHostMutations(): HostMutations {
       probeAndUpsertDirectConnection: (input) => store.probeAndUpsertDirectConnection(input),
       probeAndUpsertRemoteSshConnection: (input) => store.probeAndUpsertRemoteSshConnection(input),
       beginLinkPairing: () => store.beginLinkPairing(),
+      setHostShortLabel: (serverId, label) => store.setHostShortLabel(serverId, label),
       renameHost: (serverId, label) => store.renameHost(serverId, label),
       setHostPassword: (serverId, password) => store.setHostPassword(serverId, password),
       submitHostPassword: (serverId, password) => store.submitHostPassword(serverId, password),

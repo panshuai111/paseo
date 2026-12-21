@@ -42,9 +42,6 @@ export interface SidebarDisplayPreferences {
   trailing: SidebarWorkspaceTrailing;
   /** Picking the choice that is already showing clears the slot. */
   toggleTrailing: (choice: SidebarTrailingChoice) => void;
-  hostFilters: readonly string[];
-  toggleHostFilter: (serverId: string) => void;
-  clearHostFilters: () => void;
   /** Raw stored selection. For anything the user sees, use the model's resolved list instead. */
   projectFilters: readonly string[];
   toggleProjectFilter: (viewKey: string) => void;
@@ -57,7 +54,7 @@ export interface SidebarDisplayPreferences {
 /**
  * Every decision the sidebar's display-preferences menu can make, behind one interface.
  *
- * Grouping and host filters live in a local zustand store while the title source and row items
+ * Grouping and filters live in a local zustand store while the title source and row items
  * are synced app settings — a split that exists for good reasons (a filter is transient view
  * state; a preference follows you) and that the menu has no business knowing about. Callers ask
  * this for a value and set it; where it lands is this module's problem.
@@ -69,9 +66,6 @@ export function useSidebarDisplayPreferences(): SidebarDisplayPreferences {
   const setWorkspaceSort = useSidebarViewStore((state) => state.setWorkspaceSort);
   const grouping = useSidebarViewStore((state) => state.groupMode);
   const setGrouping = useSidebarViewStore((state) => state.setGroupMode);
-  const hostFilters = useSidebarViewStore((state) => state.hostFilters);
-  const toggleHostFilter = useSidebarViewStore((state) => state.toggleHostFilter);
-  const clearHostFilters = useSidebarViewStore((state) => state.clearHostFilters);
   const projectFilters = useSidebarViewStore((state) => state.projectFilters);
   const toggleProjectFilter = useSidebarViewStore((state) => state.toggleProjectFilter);
   const clearProjectFilters = useSidebarViewStore((state) => state.clearProjectFilters);
@@ -161,9 +155,6 @@ export function useSidebarDisplayPreferences(): SidebarDisplayPreferences {
       setChecksDisplay,
       trailing: sidebarWorkspaceTrailing,
       toggleTrailing,
-      hostFilters,
-      toggleHostFilter,
-      clearHostFilters,
       projectFilters,
       toggleProjectFilter,
       clearProjectFilters,
@@ -189,9 +180,6 @@ export function useSidebarDisplayPreferences(): SidebarDisplayPreferences {
       setChecksDisplay,
       sidebarWorkspaceTrailing,
       toggleTrailing,
-      hostFilters,
-      toggleHostFilter,
-      clearHostFilters,
       projectFilters,
       toggleProjectFilter,
       clearProjectFilters,

@@ -1,3 +1,4 @@
+import { suggestionRegistry } from "@/composer/suggestions/registry";
 import { createPlayAudio, type AudioEngine } from "@/audio";
 import { getPluginClientApi } from "./client-state/api";
 import type { PluginClientOpenPanelOptions } from "@getpaseo/plugin/client";
@@ -31,6 +32,9 @@ export function createPluginClientRuntime(
     hosts: getPluginClientApi(installation).hosts,
     lifetimeSignal: installation.lifetime.signal,
     sidebarViewStore: defaultSidebarViewSelectionStore,
+    addComposerSuggestionProvider(provider) {
+      return suggestionRegistry.add(installation.serverId, provider);
+    },
     addComposerPill(contribution) {
       return pluginButtonStore.addComposerPill(installation, contribution);
     },

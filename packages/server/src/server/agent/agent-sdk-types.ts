@@ -210,6 +210,9 @@ export interface AgentCapabilityFlags {
   supportsRewindConversation?: boolean;
   supportsRewindFiles?: boolean;
   supportsRewindBoth?: boolean;
+  /** Prompts are accepted only as guidance for an already running turn. */
+  steerOnly?: boolean;
+  supportsReplySuggestions?: boolean;
 }
 
 export interface AgentPersistenceHandle {
@@ -853,6 +856,7 @@ export interface ProviderUsageEnvironment {
 }
 
 export interface AgentSession {
+  suggestReply?(input: { prompt: string; signal: AbortSignal }): Promise<string | null>;
   /** Persist the session's current handle immediately after an interactive resume. */
   readonly persistenceUpdatedOnResume?: boolean;
   usageSession?(): AgentUsageSession | null;

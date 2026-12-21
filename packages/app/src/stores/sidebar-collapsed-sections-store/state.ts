@@ -1,6 +1,8 @@
 import { z } from "zod";
 
 export interface CollapsedProjectsState {
+  otherProjectKeys: Set<string>;
+  collapsedOtherProjects: boolean;
   collapsedProjectKeys: Set<string>;
   collapsedWorkspaceGroupKeys: Set<string>;
   collapsedPinned: boolean;
@@ -12,6 +14,8 @@ export interface CollapsedProjectsState {
 }
 
 export interface PersistedCollapsedProjects {
+  otherProjectKeys?: string[];
+  collapsedOtherProjects?: boolean;
   collapsedProjectKeys?: string[];
   collapsedWorkspaceGroupKeys?: string[];
   collapsedStatusGroupKeys?: string[];
@@ -24,6 +28,8 @@ export interface PersistedCollapsedProjects {
 // Not strict: a newer build saves sections this one does not know, and a strict schema would
 // throw away every folded project with them when someone goes back a version.
 export const PersistedCollapsedProjectsSchema: z.ZodType<PersistedCollapsedProjects> = z.object({
+  otherProjectKeys: z.array(z.string()).optional(),
+  collapsedOtherProjects: z.boolean().optional(),
   collapsedProjectKeys: z.array(z.string()).optional(),
   collapsedWorkspaceGroupKeys: z.array(z.string()).optional(),
   // COMPAT(sidebarWorkspaceGroupCollapse): added in v0.4.0, remove after 2027-02-14.
@@ -34,6 +40,14 @@ export const PersistedCollapsedProjectsSchema: z.ZodType<PersistedCollapsedProje
   expandedArchived: z.boolean().optional(),
 });
 
+export function toggleOtherProject(state: CollapsedProjectsState, key: string) {
+  const otherProjectKeys = new Set(state.otherProjectKeys);
+  if (!otherProjectKeys.delete(key)) otherProjectKeys.add(key);
+  return { ...state, otherProjectKeys };
+}
+export function toggleOtherProjectsCollapsed(state: CollapsedProjectsState) {
+  return { ...state, collapsedOtherProjects: !state.collapsedOtherProjects };
+}
 export function togglePinnedCollapsed(state: CollapsedProjectsState): CollapsedProjectsState {
   return { ...state, collapsedPinned: !state.collapsedPinned };
 }
@@ -91,6 +105,8 @@ export function setProjectCollapsed(
 }
 
 export function serializeCollapsedProjects(state: CollapsedProjectsState): {
+  otherProjectKeys: string[];
+  collapsedOtherProjects: boolean;
   collapsedProjectKeys: string[];
   collapsedWorkspaceGroupKeys: string[];
   collapsedPinned: boolean;
@@ -99,6 +115,8 @@ export function serializeCollapsedProjects(state: CollapsedProjectsState): {
   expandedArchived: boolean;
 } {
   return {
+    otherProjectKeys: Array.from(state.otherProjectKeys),
+    collapsedOtherProjects: state.collapsedOtherProjects,
     collapsedProjectKeys: Array.from(state.collapsedProjectKeys),
     collapsedWorkspaceGroupKeys: Array.from(state.collapsedWorkspaceGroupKeys),
     collapsedPinned: state.collapsedPinned,
@@ -125,6 +143,8 @@ export function mergePersistedCollapsedProjects<S extends CollapsedProjectsState
       persisted.collapsedStatusGroupKeys ??
       Array.from(current.collapsedWorkspaceGroupKeys),
   );
+  const otherProjectKeys = new Set(persisted.otherProjectKeys ?? current.otherProjectKeys);
+  const collapsedOtherProjects = persisted.collapsedOtherProjects ?? current.collapsedOtherProjects;
   const restoredPinned = persisted.collapsedPinned ?? current.collapsedPinned;
   const restoredWorkspaces = persisted.collapsedWorkspaces ?? current.collapsedWorkspaces;
   const restoredPlugins = persisted.collapsedPlugins ?? current.collapsedPlugins;
@@ -132,6 +152,8 @@ export function mergePersistedCollapsedProjects<S extends CollapsedProjectsState
   if (
     areSetsEqual(current.collapsedProjectKeys, restoredProjects) &&
     areSetsEqual(current.collapsedWorkspaceGroupKeys, restoredWorkspaceGroups) &&
+    areSetsEqual(current.otherProjectKeys, otherProjectKeys) &&
+    current.collapsedOtherProjects === collapsedOtherProjects &&
     current.collapsedPinned === restoredPinned &&
     current.collapsedWorkspaces === restoredWorkspaces &&
     current.collapsedPlugins === restoredPlugins &&
@@ -141,6 +163,8 @@ export function mergePersistedCollapsedProjects<S extends CollapsedProjectsState
   }
   return {
     ...current,
+    otherProjectKeys,
+    collapsedOtherProjects,
     collapsedProjectKeys: restoredProjects,
     collapsedWorkspaceGroupKeys: restoredWorkspaceGroups,
     collapsedPinned: restoredPinned,

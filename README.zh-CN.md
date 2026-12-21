@@ -2,7 +2,9 @@
   <img src="packages/website/public/logo.svg" width="64" height="64" alt="Paseo logo">
 </p>
 
-<h1 align="center">Paseo</h1>
+<h1 align="center">Paseo Enhanced</h1>
+
+> 基于 [getpaseo/paseo](https://github.com/getpaseo/paseo) v0.22.1 的社区增强版，包含可排序的主机标签、文件预览、回复建议和[飞书集成](https://github.com/panshuai111/paseo-feishu)。请按[部署指南](docs/deployment.md)从源码构建。下方下载链接指向上游发行版。
 
 <p align="center">
   <a href="README.md">English</a> ·

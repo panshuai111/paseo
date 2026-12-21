@@ -451,6 +451,18 @@ function buildDynamicGrouping(input: SidebarProjectionInput): DynamicGroupingRes
   }
 }
 
+function partitionProjects(
+  projects: readonly SidebarProjectEntry[],
+  input: SidebarProjectionInput,
+) {
+  const primary: SidebarProjectEntry[] = [];
+  const other: SidebarProjectEntry[] = [];
+  for (const project of projects) {
+    (input.otherProjectKeys?.has(project.viewKey) ? other : primary).push(project);
+  }
+  return { primary, other };
+}
+
 function computeShortcutModel(
   input: SidebarProjectionInput,
   pinnedGroups: PinnedSidebarGroups,
@@ -469,7 +481,8 @@ function computeShortcutModel(
             collapsed: input.collapsedWorkspaceGroupKeys.has(NO_PROJECT_GROUP_KEY),
           });
         }
-        for (const project of pinnedGroups.unpinnedProjects) {
+        const { primary, other } = partitionProjects(pinnedGroups.unpinnedProjects, input);
+        for (const project of input.collapsedOtherProjects ? primary : primary.concat(other)) {
           sections.push({
             workspaces: project.workspaces,
             collapsed: input.collapsedProjectKeys.has(project.viewKey),
@@ -1089,7 +1102,8 @@ function buildProjectModeBody(args: {
   }
 
   // Draggable sibling project sections.
-  const projectSections: SidebarSection[] = unpinnedProjects.map((project) => {
+  const { primary, other } = partitionProjects(unpinnedProjects, input);
+  const projectSection = (project: SidebarProjectEntry): SidebarSection => {
     const projectKey = `project:${project.viewKey}`;
     const collapsed = input.collapsedProjectKeys.has(project.viewKey);
     const projectExpanded = input.expanded.has(project.viewKey);
@@ -1171,14 +1185,50 @@ function buildProjectModeBody(args: {
       rows: projectRows,
       body,
     });
-  });
-
+  };
   blocks.push({
     kind: "sections",
-    items: projectSections.length > 0 ? projectSections : EMPTY_SECTIONS,
+    items: primary.length > 0 ? primary.map(projectSection) : EMPTY_SECTIONS,
     order: { kind: "projects" },
     testID: "sidebar-project-list",
   });
+  if (other.length) {
+    const collapsed = input.collapsedOtherProjects ?? true;
+    const title = input.t("sidebar.otherProjects.title");
+    const section = reuseSection(reuse, {
+      key: "group:other-projects",
+      orderKey: null,
+      expandKey: null,
+      layout: "group",
+      testID: "sidebar-other-projects-section",
+      accessibilityLabel: title,
+      header: {
+        level: "group",
+        title,
+        label: title,
+        mark: { kind: "folder" },
+        fold: { kind: "otherProjects" },
+        collapsed,
+        chevron: "adaptive",
+        displayMenu: false,
+        create: null,
+        menu: null,
+        testID: "sidebar-other-projects-header",
+      },
+      rows: null,
+      body: collapsed
+        ? EMPTY_BLOCKS
+        : [
+            {
+              kind: "sections",
+              items: other.map(projectSection),
+              order: { kind: "projects" },
+              testID: "sidebar-other-project-list",
+            },
+          ],
+    });
+    blocks.push({ kind: "sections", items: [section], order: null });
+  }
 
   return blocks;
 }

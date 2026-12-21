@@ -219,7 +219,28 @@ export const ko: TranslationResources = {
     },
   },
   composer: {
+    feishu: {
+      replyInFeishu: "Feishu에서 답장",
+      submissionUnavailable:
+        "선택한 Feishu 답장 설정으로 메시지를 보낼 수 없습니다. 다시 시도하세요.",
+    },
+    hermes: {
+      privateOnly: "Paseo에만 표시",
+      feishuPlaceholder: "원래 Feishu 채팅에 답장",
+      privatePlaceholder: "Paseo에서만 Hermes에 메시지 보내기",
+      queueRequired:
+        "답장 범위가 다른 응답이 실행 중이거나 대기 중인 메시지가 있습니다. 대기열 단축키를 사용하거나 모바일에서 보내기 버튼을 길게 누르세요.",
+      stale: "Hermes의 활성 응답이 변경되었습니다. 다시 보내기 전에 대화를 확인하세요.",
+      privateUnavailable: "Hermes가 이 대화의 비공개 컨텍스트를 열지 못했습니다.",
+      unavailable: "Hermes 게이트웨이 또는 답장 범위 설정을 사용할 수 없습니다.",
+      rejected: "Hermes가 이 메시지를 수락하지 않았습니다.",
+      unknown: "Paseo가 수신 확인을 받지 못했습니다. 다시 시도하기 전에 대화를 확인하세요.",
+      textOnly: "최대 16,000자의 텍스트를 보낼 수 있습니다. 명령과 첨부 파일은 지원하지 않습니다.",
+      queued: "Hermes 대기열에 추가됨",
+      scopeSaveFailed: "답장 범위를 저장하지 못했습니다.",
+    },
     placeholders: {
+      steerOnly: "실행 중인 작업에 지침 추가",
       desktop: "에이전트에게 메시지를 보내거나 @files 태그, /commands, /skills를 사용하세요",
       mobile: "메시지, @files, /commands",
       fallback: "메시지...",
@@ -1465,8 +1486,12 @@ export const ko: TranslationResources = {
         none: "숨김",
       },
       hostFilter: {
+        allShort: "전체",
+        shortLabel: "탭 이름",
+        automatic: "자동",
         label: "호스트",
         all: "모든 호스트",
+        selected: "호스트 {{total}}개 선택됨",
       },
       projectFilter: {
         label: "프로젝트",
@@ -1482,6 +1507,11 @@ export const ko: TranslationResources = {
       unarchive: "보관 취소",
       unarchiving: "보관 취소 중",
       showAll: "모두 보기",
+    },
+    otherProjects: {
+      title: "기타 프로젝트",
+      moveIn: "기타 프로젝트로 이동",
+      moveOut: "기타 프로젝트에서 빼기",
     },
     pinned: {
       title: "고정됨",

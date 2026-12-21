@@ -220,7 +220,29 @@ export const ja: TranslationResources = {
     },
   },
   composer: {
+    feishu: {
+      replyInFeishu: "Feishu で返信する",
+      submissionUnavailable:
+        "選択した Feishu の返信設定でメッセージを送信できませんでした。もう一度お試しください。",
+    },
+    hermes: {
+      privateOnly: "Paseo にのみ表示",
+      feishuPlaceholder: "元の Feishu チャットに返信",
+      privatePlaceholder: "Paseo 内だけで Hermes にメッセージを送信",
+      queueRequired:
+        "返信先の異なるターンが実行中か、待機中のメッセージがあります。キューのショートカットを使用するか、モバイルでは送信ボタンを長押ししてください。",
+      stale: "Hermes の実行中のターンが変わりました。会話を確認してから再送信してください。",
+      privateUnavailable: "Hermes でこの会話の非公開コンテキストを開けませんでした。",
+      unavailable: "Hermes ゲートウェイまたは返信先の設定を利用できません。",
+      rejected: "Hermes がメッセージを受け付けませんでした。",
+      unknown: "Paseo が受領確認を取得できませんでした。再試行する前に会話を確認してください。",
+      textOnly:
+        "最大 16,000 文字のテキストを送信できます。コマンドと添付ファイルには対応していません。",
+      queued: "Hermes のキューに追加しました",
+      scopeSaveFailed: "返信先を保存できませんでした。",
+    },
     placeholders: {
+      steerOnly: "実行中のタスクに指示を追加",
       desktop: "エージェントにメッセージ、@ファイル、/コマンドや/スキルを入力",
       mobile: "メッセージ、@ファイル、/コマンド",
       fallback: "メッセージ...",
@@ -1472,8 +1494,12 @@ export const ja: TranslationResources = {
         none: "非表示",
       },
       hostFilter: {
+        allShort: "すべて",
+        shortLabel: "タブの表示名",
+        automatic: "自動",
         label: "ホスト",
         all: "すべてのホスト",
+        selected: "{{total}} 台のホストを選択中",
       },
       projectFilter: {
         label: "プロジェクト",
@@ -1489,6 +1515,11 @@ export const ja: TranslationResources = {
       unarchive: "アーカイブを解除",
       unarchiving: "アーカイブを解除中",
       showAll: "すべて表示",
+    },
+    otherProjects: {
+      title: "その他のプロジェクト",
+      moveIn: "その他のプロジェクトに移動",
+      moveOut: "その他のプロジェクトから移動",
     },
     pinned: {
       title: "固定済み",

@@ -44,9 +44,7 @@ import {
   MenuTrigger,
   type MenuPageDefinition,
 } from "@/components/ui/menu";
-import { HostMenuItem } from "@/components/hosts/host-menu-item";
 import { isWeb } from "@/constants/platform";
-import { useHosts } from "@/runtime/host-runtime";
 import { useSidebarDisplayModel } from "@/components/sidebar/workspaces/model";
 import { ProjectIconView } from "@/components/project-icon-view";
 import { useProjectIcons } from "@/projects/icons";
@@ -217,7 +215,6 @@ export function SidebarDisplayPreferencesMenu({
   const preferences = useSidebarDisplayPreferences();
   const capsuleButtonStyle = useIconButtonChromeStyle({ size: "floating", compact: true });
   const capsuleGlyphSize = useIconButtonChromeGlyphSize("floating", true);
-  const hosts = useHosts();
   // `allProjects`, never `projects`: the model's `projects` is already filtered, so a picker fed
   // from it would lose the row that undoes the filter as soon as the filter narrowed to one.
   const { allProjects, resolvedProjectFilters, workspaceSortSupported } = useSidebarDisplayModel();
@@ -227,7 +224,6 @@ export function SidebarDisplayPreferencesMenu({
   const closeManager = useCallback(() => setManagerOpen(false), []);
 
   const sortChoice = resolveSidebarSort(preferences.grouping, preferences.workspaceSort);
-  const showHostFilter = hosts.length > 1;
   // One project is the whole sidebar, so filtering to it is a no-op with a menu row attached.
   const showProjectFilter = allProjects.length > 1;
   // Nothing to filter by means no row at all. The active-filter half is not redundant: the merged
@@ -301,13 +297,6 @@ export function SidebarDisplayPreferencesMenu({
       });
     }
 
-    if (showHostFilter) {
-      definitions.push({
-        id: "hostFilter",
-        title: t("sidebar.display.hostFilter.label"),
-        content: <HostFilterPage preferences={preferences} hosts={hosts} />,
-      });
-    }
     if (showProjectFilter) {
       definitions.push({
         id: "projectFilter",
@@ -336,8 +325,6 @@ export function SidebarDisplayPreferencesMenu({
     preferences,
     sortChoice,
     workspaceSortSupported,
-    hosts,
-    showHostFilter,
     showProjectFilter,
     allProjects,
     resolvedProjectFilters,
@@ -410,26 +397,9 @@ export function SidebarDisplayPreferencesMenu({
           <MenuSubTrigger id="show" testID="sidebar-display-show">
             {t("sidebar.display.show.label")}
           </MenuSubTrigger>
-          {showHostFilter ? (
-            <>
-              <MenuSeparator />
-              {/* A filtered sidebar looks like workspaces went missing, so the branch says so
-                from the root rather than making you open it to find out. */}
-              <MenuSubTrigger
-                id="hostFilter"
-                indicator={preferences.hostFilters.length > 0}
-                testID="sidebar-display-host-filter"
-              >
-                {t("sidebar.display.hostFilter.label")}
-              </MenuSubTrigger>
-            </>
-          ) : null}
           {showProjectFilter ? (
             <>
-              {/* Host and Project narrow the same list, so they read as one block. The separator
-                belongs above whichever of the two is showing first — with a single host there is
-                no Host row and Project is what has to carry it. */}
-              {showHostFilter ? null : <MenuSeparator />}
+              <MenuSeparator />
               <MenuSubTrigger
                 id="projectFilter"
                 indicator={resolvedProjectFilters.length > 0}
@@ -880,40 +850,6 @@ function ProjectFilterItem({
     >
       {label}
     </MenuItem>
-  );
-}
-
-function HostFilterPage({
-  preferences,
-  hosts,
-}: {
-  preferences: Preferences;
-  hosts: ReturnType<typeof useHosts>;
-}): ReactElement {
-  const { t } = useTranslation();
-  return (
-    <>
-      <MenuItem
-        selected={preferences.hostFilters.length === 0}
-        closeOnSelect={false}
-        onSelect={preferences.clearHostFilters}
-        testID="sidebar-host-filter-all"
-      >
-        {t("sidebar.display.hostFilter.all")}
-      </MenuItem>
-      {hosts.map((host) => (
-        <HostMenuItem
-          key={host.serverId}
-          serverId={host.serverId}
-          label={host.label?.trim() || host.serverId}
-          selected={preferences.hostFilters.includes(host.serverId)}
-          onSelect={preferences.toggleHostFilter}
-          closeOnSelect={false}
-          testID={`sidebar-host-filter-${host.serverId}`}
-          statusTestID={`sidebar-host-filter-status-${host.serverId}`}
-        />
-      ))}
-    </>
   );
 }
 

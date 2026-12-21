@@ -38,18 +38,21 @@ const ThemedPencil = withUnistyles(Pencil);
 
 const mutedColorMapping = (theme: Theme) => ({ color: theme.colors.foregroundMuted });
 
-function HostRenameButton({ host }: { host: HostProfile }) {
+function HostRenameButton({ host, short = false }: { host: HostProfile; short?: boolean }) {
   const { t } = useTranslation();
-  const { renameHost } = useHostMutations();
+  const { renameHost, setHostShortLabel } = useHostMutations();
+  const currentLabel = short ? (host.appearance.shortLabel ?? "") : host.label;
+  const save = short ? setHostShortLabel : renameHost;
+  const shortTitle = t("sidebar.display.hostFilter.shortLabel");
   const [isEditing, setIsEditing] = useState(false);
 
   const handleSubmit = useCallback(
     async (value: string) => {
       const nextLabel = value.trim();
-      if (nextLabel === host.label.trim()) return;
-      await renameHost(host.serverId, nextLabel);
+      if (nextLabel === currentLabel.trim()) return;
+      await save(host.serverId, nextLabel);
     },
-    [host.label, host.serverId, renameHost],
+    [currentLabel, host.serverId, save],
   );
 
   const openEditor = useCallback(() => setIsEditing(true), []);
@@ -62,21 +65,23 @@ function HostRenameButton({ host }: { host: HostProfile }) {
         hitSlop={8}
         style={styles.renameButton}
         accessibilityRole="button"
-        accessibilityLabel={t("settings.host.daemon.rename.editLabel")}
-        testID="host-page-label-edit-button"
+        accessibilityLabel={short ? shortTitle : t("settings.host.daemon.rename.editLabel")}
+        testID={short ? "host-short-label-edit-button" : "host-page-label-edit-button"}
       >
         <ThemedPencil size={ICON_SIZE.sm} uniProps={mutedColorMapping} />
       </Pressable>
 
       <AdaptiveRenameModal
         visible={isEditing}
-        title={t("settings.host.daemon.rename.title")}
-        initialValue={host.label}
-        placeholder={t("settings.host.daemon.rename.placeholder")}
-        submitLabel={t("settings.host.daemon.rename.submit")}
+        title={short ? shortTitle : t("settings.host.daemon.rename.title")}
+        initialValue={currentLabel}
+        allowEmpty={short}
+        maxLength={short ? 12 : undefined}
+        placeholder={short ? host.label : t("settings.host.daemon.rename.placeholder")}
+        submitLabel={short ? t("common.actions.save") : t("settings.host.daemon.rename.submit")}
         onClose={closeEditor}
         onSubmit={handleSubmit}
-        testID="host-page-rename-modal"
+        testID={short ? "host-short-label-modal" : "host-page-rename-modal"}
       />
     </>
   );
@@ -404,6 +409,14 @@ export function HostAppearanceSection({ host }: { host: HostProfile }) {
               {host.label}
             </Text>
             <HostRenameButton host={host} />
+          </View>
+        </SettingsRow>
+        <SettingsRow label={t("sidebar.display.hostFilter.shortLabel")}>
+          <View style={styles.nameValue}>
+            <Text style={styles.nameText} numberOfLines={1}>
+              {host.appearance.shortLabel || t("sidebar.display.hostFilter.automatic")}
+            </Text>
+            <HostRenameButton host={host} short />
           </View>
         </SettingsRow>
         <IconRow

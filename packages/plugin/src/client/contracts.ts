@@ -333,6 +333,8 @@ interface PluginClientContextAliases {
 }
 
 export interface PluginClientContext extends PluginCommandCapabilities, PluginClientContextAliases {
+  /** Local composer suggestions extension; unavailable in community builds. */
+  addComposerSuggestionProvider?: import("./suggestions.js").RegisterComposerSuggestionProvider;
   readonly i18n: import("./translations.js").PluginI18n;
   /** Controller for this plugin's registered sidebar views and `"default"`. */
   readonly sidebarView: PluginSidebarViewController;

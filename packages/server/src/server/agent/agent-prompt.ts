@@ -25,6 +25,7 @@ export type AgentRunController = Pick<
   | "reloadStalePluginSession"
   | "replaceAgentRun"
   | "steerOrReplaceActiveTurn"
+  | "steerAgentRun"
   | "streamAgent"
 > & {
   reloadAgentSession(agentId: string): Promise<unknown>;
@@ -50,6 +51,7 @@ export interface StartAgentRunOptions {
   onDispatch?: (disposition: PromptDispatchDisposition) => void;
   replaceRunning?: boolean;
   activeTurnBehavior?: ActiveTurnBehavior;
+  expectedTurnId?: string;
   runOptions?: AgentRunOptions;
   /** Daemon timeline metadata for uploaded image attachments; never forwarded to providers. */
   uploadedImages?: readonly UploadedImage[];
@@ -245,6 +247,25 @@ export async function startAgentRun(
   }
 }
 
+async function steerOnlyRun(
+  agentManager: AgentRunController,
+  agentId: string,
+  prompt: AgentPromptInput,
+  options: StartAgentRunOptions | undefined,
+): Promise<PromptDispatchResult> {
+  const result = await agentManager.steerAgentRun(
+    agentId,
+    prompt,
+    options?.runOptions,
+    options?.expectedTurnId,
+  );
+  if (result.status !== "accepted") {
+    throw new Error("当前任务已结束或已切换，无法发送引导。");
+  }
+  options?.onDispatch?.("steered");
+  return { disposition: "steered" };
+}
+
 async function startAgentRunInner(
   agentManager: AgentRunController,
   agentId: string,
@@ -254,6 +275,9 @@ async function startAgentRunInner(
   promptStart: ForegroundPromptStart,
 ): Promise<PromptDispatchResult> {
   const snapshot = agentManager.getAgent(agentId);
+  if (snapshot?.capabilities.steerOnly) {
+    return steerOnlyRun(agentManager, agentId, prompt, options);
+  }
   const steered = options?.idleOnly
     ? null
     : await steerOrReplaceActiveRun(agentManager, agentId, prompt, options, promptStart);
@@ -340,6 +364,7 @@ export async function unarchiveAgentState(
 }
 
 export interface SendPromptToAgentParams {
+  expectedTurnId?: string;
   idleOnly?: boolean;
   admit?: StartAgentRunOptions["admit"];
   /** Awaited after the agent is loaded and its mode is set, before the prompt is handed to a run. */
@@ -581,6 +606,7 @@ export async function sendPreparedPromptToAgent(
     admit: params.admit,
     onDispatch: params.onDispatch,
     activeTurnBehavior: params.activeTurnBehavior,
+    expectedTurnId: params.expectedTurnId,
     clearPendingPermissions: params.clearPendingPermissions,
     runOptions: params.runOptions,
     uploadedImages: params.uploadedImages,

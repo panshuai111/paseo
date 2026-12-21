@@ -2,7 +2,9 @@
   <img src="packages/website/public/logo.svg" width="64" height="64" alt="Paseo logo">
 </p>
 
-<h1 align="center">Paseo</h1>
+<h1 align="center">Paseo Enhanced</h1>
+
+> Community fork of [getpaseo/paseo](https://github.com/getpaseo/paseo) based on v0.22.1. Includes sortable host tabs, file previews, reply suggestions and [Feishu integration](https://github.com/panshuai111/paseo-feishu). [Build and deploy this fork](docs/deployment.md) from source. The download links below refer to upstream builds.
 
 <p align="center">
   <a href="README.md">English</a> ·

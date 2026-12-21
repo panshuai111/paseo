@@ -220,7 +220,28 @@ export const ru: TranslationResources = {
     },
   },
   composer: {
+    feishu: {
+      replyInFeishu: "Ответить в Feishu",
+      submissionUnavailable:
+        "Не удалось отправить сообщение с выбранной настройкой ответа в Feishu. Повторите попытку.",
+    },
+    hermes: {
+      privateOnly: "Показывать только в Paseo",
+      feishuPlaceholder: "Ответить в исходном чате Feishu",
+      privatePlaceholder: "Отправить сообщение Hermes только в Paseo",
+      queueRequired:
+        "Выполняется запрос с другим местом ответа или есть сообщения в очереди. Используйте сочетание клавиш для очереди или удерживайте кнопку отправки на телефоне.",
+      stale: "Активный запрос Hermes изменился. Проверьте чат перед повторной отправкой.",
+      privateUnavailable: "Hermes не удалось открыть приватный контекст для этого чата.",
+      unavailable: "Шлюз Hermes или настройки места ответа недоступны.",
+      rejected: "Hermes не принял сообщение.",
+      unknown: "Paseo не получил подтверждение. Проверьте чат перед повторной попыткой.",
+      textOnly: "Можно отправить до 16 000 символов. Команды и вложения не поддерживаются.",
+      queued: "Добавлено в очередь Hermes",
+      scopeSaveFailed: "Не удалось сохранить место ответа.",
+    },
     placeholders: {
+      steerOnly: "Добавьте указания для текущей задачи",
       desktop: "Напишите агенту сообщение, отметьте @files или используйте /commands и /skills.",
       mobile: "Сообщение,@files,/commands",
       fallback: "Сообщение...",
@@ -1481,8 +1502,12 @@ export const ru: TranslationResources = {
         none: "Скрыто",
       },
       hostFilter: {
+        allShort: "Все",
+        shortLabel: "Имя вкладки",
+        automatic: "Авто",
         label: "Хост",
         all: "Все хосты",
+        selected: "Выбранные хосты · {{total}}",
       },
       projectFilter: {
         label: "Проект",
@@ -1498,6 +1523,11 @@ export const ru: TranslationResources = {
       unarchive: "Разархивировать",
       unarchiving: "Разархивирование",
       showAll: "Показать все",
+    },
+    otherProjects: {
+      title: "Другие проекты",
+      moveIn: "Переместить в «Другие проекты»",
+      moveOut: "Убрать из «Других проектов»",
     },
     pinned: {
       title: "Закреплённые",

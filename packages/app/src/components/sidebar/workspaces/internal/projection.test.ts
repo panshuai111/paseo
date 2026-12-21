@@ -314,6 +314,24 @@ describe("buildSidebarProjection (unified Phase 2 data model)", () => {
     }
   });
 
+  it("keeps Other projects and keyboard shortcuts in the same visible order", () => {
+    const otherProjectKeys = new Set(["project"]);
+    const closed = buildSidebarProjection(
+      baseInput({ otherProjectKeys, collapsedOtherProjects: true }),
+    );
+    expect(findSection(closed.sections, "group:other-projects")?.header?.collapsed).toBe(true);
+    expect(findSection(closed.sections, "project:project")).toBeUndefined();
+    expect(closed.shortcuts.shortcutTargets.map((item) => item.workspaceId)).toEqual(["pinned"]);
+    const open = buildSidebarProjection(
+      baseInput({ otherProjectKeys, collapsedOtherProjects: false }),
+    );
+    expect(sectionRowIds(findSection(open.sections, "project:project"))).toEqual(["unpinned"]);
+    expect(open.shortcuts.shortcutTargets.map((item) => item.workspaceId)).toEqual([
+      "pinned",
+      "unpinned",
+    ]);
+  });
+
   it("retains project header and shows empty ghost create row when all its workspaces are pinned", () => {
     const only = makeWorkspace("only", "running");
     const projection = buildSidebarProjection(

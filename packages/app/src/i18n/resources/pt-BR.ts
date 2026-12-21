@@ -220,7 +220,28 @@ export const ptBR: TranslationResources = {
     },
   },
   composer: {
+    feishu: {
+      replyInFeishu: "Responder no Feishu",
+      submissionUnavailable:
+        "Não foi possível enviar a mensagem com a configuração de resposta selecionada para o Feishu. Tente novamente.",
+    },
+    hermes: {
+      privateOnly: "Mostrar apenas no Paseo",
+      feishuPlaceholder: "Responder no chat original do Feishu",
+      privatePlaceholder: "Enviar mensagem ao Hermes apenas no Paseo",
+      queueRequired:
+        "Há uma rodada com outro destino de resposta ou mensagens em espera. Use o atalho de fila ou mantenha pressionado Enviar no celular.",
+      stale: "A rodada ativa do Hermes mudou. Confira a conversa antes de reenviar.",
+      privateUnavailable: "O Hermes não conseguiu abrir um contexto privado para esta conversa.",
+      unavailable: "O gateway do Hermes ou as configurações de resposta estão indisponíveis.",
+      rejected: "O Hermes não aceitou esta mensagem.",
+      unknown: "O Paseo não recebeu confirmação. Confira a conversa antes de tentar novamente.",
+      textOnly: "Envie até 16.000 caracteres de texto. Comandos e anexos não são aceitos.",
+      queued: "Adicionado à fila do Hermes",
+      scopeSaveFailed: "Não foi possível salvar o destino da resposta.",
+    },
     placeholders: {
+      steerOnly: "Adicione orientações à tarefa em andamento",
       desktop: "Envie uma mensagem ao agente, marque @files ou use /commands e /skills",
       mobile: "Mensagem, @files, /commands",
       fallback: "Mensagem...",
@@ -1485,8 +1506,12 @@ export const ptBR: TranslationResources = {
         none: "Oculto",
       },
       hostFilter: {
+        allShort: "Todos",
+        shortLabel: "Nome da aba",
+        automatic: "Automático",
         label: "Host",
         all: "Todos os hosts",
+        selected: "{{total}} hosts selecionados",
       },
       projectFilter: {
         label: "Projeto",
@@ -1502,6 +1527,11 @@ export const ptBR: TranslationResources = {
       unarchive: "Desarquivar",
       unarchiving: "Desarquivando",
       showAll: "Mostrar tudo",
+    },
+    otherProjects: {
+      title: "Outros projetos",
+      moveIn: "Mover para Outros projetos",
+      moveOut: "Retirar de Outros projetos",
     },
     pinned: {
       title: "Fixados",

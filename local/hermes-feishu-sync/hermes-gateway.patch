@@ -1,0 +1,137 @@
+--- a/gateway/session_ingress.py
++++ b/gateway/session_ingress.py
+@@ -247,6 +247,11 @@
+         from gateway.session_ingress_media import restore_attachments
+         event = MessageEvent(text=row['payload']['text'], source=live.source,
+                              message_id=row['admission_id'], **restore_attachments(row['payload']))
++        # A local viewer's admission UUID is a ledger ID. Feishu needs a
++        # platform message as the reply anchor, including for thread replies.
++        if getattr(live.source.platform, 'value', None) == 'feishu':
++            anchor = live.source.message_id
++            event.reply_anchor_override = anchor if anchor and anchor.startswith('om_') else ''
+         if 'local_automation_v1' in row['payload']:
+             from gateway.session_automation import restore_local_automation
+             event = restore_local_automation(authority, ref, row)
+--- a/gateway/session_managed_worker.py
++++ b/gateway/session_managed_worker.py
+@@ -71,6 +71,12 @@
+         'yolo': _session_yolo(authority, live.route, policy),
+         **({'surface_v1': row['payload']['surface_v1']} if row['payload'].get('surface_v1') else {}),
+         **({'display_v1': row['payload']['display_v1']} if row['payload'].get('display_v1') else {})})
++    if policy.safe_mode and not policy.toolsets:
++        # The same bounded API-only input that the in-process CLI already admits.
++        # Persist and display the clean message, not the contextual prefix.
++        api_text = row['payload'].get('cli_turn_v1', {}).get('api_text')
++        if api_text:
++            request['api_text'] = api_text
+     from gateway.session_worker_construct import construct_inputs
+     request['construct_v1'] = construct_inputs(authority, policy, live.source.chat_id)
+     config = _worker_config(authority, policy)
+@@ -152,6 +158,9 @@
+         self.write_lock = threading.Lock()
+         self.commands = queue.Queue(maxsize=16)
+         self.closed = threading.Event()
++        self.ready = False
++        self.steers = {}
++        self.steer_sequence = 0
+         # Latched the moment Stop is admitted, before any pipe write: the owner's read loop
+         # supervises it even while the child has not yet said hello or read its bootstrap.
+         self.stop = asyncio.Event()
+@@ -276,6 +285,22 @@
+
+     def interrupt(self):
+         self.control({'type': 'stop'})
++
++    async def steer(self, text):
++        if not self.ready or self.stop.is_set() or self.closed.is_set():
++            return False
++        self.steer_sequence += 1
++        key = self.steer_sequence
++        receipt = asyncio.get_running_loop().create_future()
++        self.steers[key] = receipt
++        try:
++            self.control({'type': 'steer', 'text': text, 'id': key})
++            return await asyncio.wait_for(receipt, 3)
++        except TimeoutError:
++            # The child might have received it. Report an indeterminate result.
++            return None
++        finally:
++            self.steers.pop(key, None)
+
+     def respond(self, kind, prompt_id, value):
+         self.control({'type': kind, 'prompt_id': prompt_id, 'value': value})
+@@ -646,6 +671,13 @@
+                 raise RuntimeStoreError('managed_worker_failed')
+             kind = frame.get('type')
+             if kind == 'ready' and set(frame) == {'type', 'pid'} and frame['pid'] == scope['pid']:
++                worker.ready = True
++                continue
++            if (kind == 'steer.ack' and set(frame) == {'type', 'id', 'accepted'}
++                    and type(frame['id']) is int and type(frame['accepted']) is bool):
++                receipt = worker.steers.get(frame['id'])
++                if receipt is not None and not receipt.done():
++                    receipt.set_result(frame['accepted'])
+                 continue
+             if kind == 'delta' and set(frame) == {'type', 'text'} and isinstance(frame['text'], str):
+                 authority.publish_execution(ref.session_id, row['generation'], 'message.delta', {'text': frame['text']})
+--- a/gateway/session_busy_controls.py
++++ b/gateway/session_busy_controls.py
+@@ -187,12 +187,20 @@
+     authority = connection.authority
+     generation = params['execution_generation']
+     live = authority.sessions[ref.session_id]
++    worker = getattr(authority, '_managed_workers', {}).get(ref.session_id)
++    if worker is not None:
++        from gateway.session_policy import policy_for_source
++        with live.event_stream.lock:
++            authority.check_approval_generation(ref.session_id, generation)
++            policy = policy_for_source(authority.runner, live.source)
++            if (verb != 'steer' or policy is None or not policy.safe_mode or policy.toolsets
++                    or len(params['text']) > 16000):
++                raise RuntimeStoreError('unsupported_control')
++        delivered = await worker.steer(params['text'])
++        return {'status': 'queued' if delivered is True else 'rejected', 'execution_generation': generation,
++                'authority_epoch': authority.epoch, **({'delivered': False} if delivered is False else {})}
+     with live.event_stream.lock:
+         authority.check_approval_generation(ref.session_id, generation)
+-        # Managed workers have a separate control channel, not a cached owner
+-        # agent. Refuse explicitly instead of acknowledging undeliverable text.
+-        if ref.session_id in getattr(authority, '_managed_workers', {}):
+-            raise RuntimeStoreError('unsupported_control')
+         # Accepted for this exact claim before its turn built an agent: steer_agent latches it for
+         # the agent this generation adopts, never a later one.
+         agent, latched = authority.steer_agent(ref, generation, params['text'] if verb == 'steer' else None)
+--- a/agent/managed_worker.py
++++ b/agent/managed_worker.py
+@@ -206,6 +206,16 @@
+                 if frame == {'type': 'finish'}:
+                     self.finish.set()
+                     return
++                if frame.get('type') == 'steer' and set(frame) == {'type', 'text', 'id'}:
++                    text, key = frame['text'], frame['id']
++                    if not isinstance(text, str) or not 0 < len(text) <= 16000 or type(key) is not int:
++                        raise ValueError('invalid_managed_control')
++                    # A tool-free turn has no tool-batch boundary to consume a
++                    # buffered steer. Redirect its active model request in place.
++                    agent = self.agent
++                    accepted = bool(agent and not self.stopped.is_set() and agent.redirect(text))
++                    self.channel.send('steer.ack', id=key, accepted=accepted)
++                    continue
+                 if (set(frame) != {'type', 'prompt_id', 'value'} or frame['type'] not in {'approval', 'clarify'}
+                         or not isinstance(frame['prompt_id'], str) or not isinstance(frame['value'], str)
+                         or len(frame['value']) > 16384):
+--- a/gateway/session_kanban.py
++++ b/gateway/session_kanban.py
+@@ -270,8 +270,11 @@
+     if context is None:
+         from gateway.session_display import worker_display_kwargs
+         author = frame.get('turn_author')
++        api_text = json.loads(frame['policy']['request_json']).get('api_text') if frame.get('safe_mode') else None
++        saved_text = {'persist_user_message': frame['text']} if api_text else {}
+         with _worker_workspace(frame) as task_id:
+-            return agent.run_conversation(frame['text'], conversation_history=history, **worker_display_kwargs(),
++            return agent.run_conversation(api_text or frame['text'], conversation_history=history,
++                                          **worker_display_kwargs(), **saved_text,
+                                           **({'task_id': task_id} if task_id else {}),
+                                           **({'turn_author': author} if author is not None else {}))
+     from hermes_cli.turn_exit import credential_failure_flags, turn_exit_code

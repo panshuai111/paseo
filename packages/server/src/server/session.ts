@@ -1,3 +1,4 @@
+import { ReplySuggestionRequests } from "./agent/reply-suggestions/requests.js";
 import { findCheckoutMatchingWorkspace } from "./session/workspace-checkout/index.js";
 import { DiffSession } from "./diff/index.js";
 import pLimit from "p-limit";
@@ -3096,6 +3097,8 @@ export class Session {
     return this.delivery.request(source, msg, () => this.handleRequest(msg, source));
   }
 
+  private readonly replySuggestionRequests = new ReplySuggestionRequests();
+
   private async handleRequest(msg: SessionInboundMessage, source?: object): Promise<void> {
     this.inflightRequests++;
     if (this.inflightRequests > this.peakInflightRequests) {
@@ -3410,6 +3413,30 @@ export class Session {
     msg: SessionInboundMessage,
     source?: object,
   ): Promise<void> | undefined {
+    if (msg.type === "agent.codex.reply_suggestion.cancel.request") {
+      this.replySuggestionRequests.cancel(msg.predictionRequestId);
+      this.emitForSource(
+        {
+          type: "agent.codex.reply_suggestion.cancel.response",
+          payload: { requestId: msg.requestId },
+        },
+        source,
+      );
+      return Promise.resolve();
+    }
+    if (msg.type === "agent.codex.reply_suggestion.request") {
+      return this.replySuggestionRequests.request({
+        message: msg,
+        load: () =>
+          ensureUnarchivedAgentLoaded(msg.agentId, {
+            agentManager: this.agentManager,
+            agentStorage: this.agentStorage,
+            logger: this.sessionLogger,
+          }),
+        current: () => this.agentManager.getAgent(msg.agentId),
+        emit: (response) => this.emitForSource(response, source),
+      });
+    }
     return (
       this.dispatchAgentRewindMessage(msg, source) ??
       this.dispatchAgentRelationshipMessage(msg) ??
@@ -11458,6 +11485,7 @@ export class Session {
         sourceAgentId: msg.sourceAgentId,
         sourceAgentServerId: msg.sourceAgentServerId,
         sessionMode: msg.sessionMode,
+        ...(msg.expectedTurnId ? { expectedTurnId: msg.expectedTurnId } : {}),
         activeTurnBehavior: msg.activeTurnBehavior ?? (msg.sourceAgentId ? "steer" : "interrupt"),
       };
       const fingerprint = msg.messageId ? fingerprintRequest(request) : undefined;
@@ -11507,6 +11535,7 @@ export class Session {
           ...(uploadedImages.length > 0 ? { uploadedImages } : {}),
           messageId: msg.messageId,
           fingerprint,
+          expectedTurnId: msg.expectedTurnId,
           activeTurnBehavior: requested === "steer" ? "steer" : "interrupt",
           sessionMode: msg.sessionMode,
           clearPendingPermissions: true,
@@ -12033,6 +12062,7 @@ export class Session {
    * Clean up session resources
    */
   public async cleanup(): Promise<void> {
+    this.replySuggestionRequests.dispose();
     this.sessionLogger.trace({}, "agent.session.lifecycle.cleanup");
     this.isCleanedUp = true;
     this.unsubscribeSetupObservation();

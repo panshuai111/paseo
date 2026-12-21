@@ -717,6 +717,7 @@ export interface AgentMessageReceipt {
 }
 
 export interface SendMessageOptions {
+  expectedTurnId?: string;
   sourceAgentId?: string;
   sourceAgentServerId?: string;
   sessionMode?: string;
@@ -4998,6 +4999,60 @@ export class DaemonClientCore {
     );
   }
 
+  async suggestReply(
+    agentId: string,
+    options: import("@getpaseo/protocol/reply-suggestions").ReplySuggestionOptions,
+  ): Promise<string | null> {
+    if (!this.getLastServerInfoMessage()?.features?.replySuggestions) {
+      throw new Error("Update this host to a Paseo build with reply suggestions.");
+    }
+    const requestId = this.createRequestId();
+    if (options.signal?.aborted) return null;
+    const cancel = () => {
+      const cancelId = this.createRequestId();
+      this.sendRequest({
+        requestId: cancelId,
+        message: {
+          type: "agent.codex.reply_suggestion.cancel.request",
+          requestId: cancelId,
+          predictionRequestId: requestId,
+        },
+        timeout: 5000,
+        options: { skipQueue: true },
+        select: (msg) =>
+          msg.type === "agent.codex.reply_suggestion.cancel.response" &&
+          msg.payload.requestId === cancelId
+            ? msg.payload
+            : null,
+      }).catch(() => undefined);
+    };
+    const pending = this.sendRequest({
+      requestId,
+      message: {
+        type: "agent.codex.reply_suggestion.request",
+        requestId,
+        agentId,
+        revision: options.revision,
+        prompt: options.prompt,
+      },
+      timeout: 35000,
+      options: { skipQueue: true },
+      select: (msg) =>
+        msg.type === "agent.codex.reply_suggestion.response" && msg.payload.requestId === requestId
+          ? msg.payload
+          : null,
+    });
+    options.signal?.addEventListener("abort", cancel, { once: true });
+    try {
+      const result = await pending;
+      if (options.signal?.aborted) return null;
+      if (result.error) throw new Error(result.error);
+      return result.text;
+    } finally {
+      options.signal?.removeEventListener("abort", cancel);
+    }
+  }
+
   async buildAgentForkContext(
     agentId: string,
     options: AgentForkContextOptions = {},
@@ -5067,6 +5122,7 @@ export class DaemonClientCore {
       sourceAgentServerId: options.sourceAgentServerId,
       sessionMode: options.sessionMode,
       ...(messageId ? { messageId } : {}),
+      ...(options.expectedTurnId ? { expectedTurnId: options.expectedTurnId } : {}),
       activeTurnBehavior,
       images: options.images,
       attachments: options.attachments,

@@ -53,6 +53,7 @@ interface SidebarViewStoreState {
   showBackground: boolean;
   // Empty means "all hosts". A non-empty list pins the sidebar to those hosts.
   hostFilters: string[];
+  hostTabOrder: string[];
   /**
    * Empty means "all projects". A non-empty list is an allowlist over
    * `SidebarProjectEntry.viewKey` — the same key the project sections are built from.
@@ -68,6 +69,8 @@ interface SidebarViewStoreState {
   toggleBackground: () => void;
   setGroupMode: (mode: SidebarGroupMode) => void;
   setWorkspaceSort: (sort: SidebarSort) => void;
+  setHostTabOrder: (order: string[]) => void;
+  selectHostFilter: (serverId: string) => void;
   toggleHostFilter: (serverId: string) => void;
   clearHostFilters: () => void;
   focusHost: (serverId: string) => void;
@@ -84,6 +87,7 @@ interface SidebarViewPersistedState {
   workspaceSort: SidebarSort;
   showBackground: boolean;
   hostFilters: string[];
+  hostTabOrder: string[];
   projectFilters: string[];
   labelFilter: SidebarLabelFilter;
 }
@@ -99,6 +103,7 @@ const SidebarViewPersistedStateSchema = z.object({
   showBackground: z.boolean().optional(),
   groupMode: PersistedSidebarGroupModeSchema.optional(),
   hostFilters: z.array(z.string()).optional(),
+  hostTabOrder: z.array(z.string()).optional(),
   hostFilter: z.string().nullable().optional(),
   projectFilters: z.array(z.string()).optional(),
   groupModeByServerId: z.record(z.string(), PersistedSidebarGroupModeSchema).optional(),
@@ -144,6 +149,7 @@ export function migrateSidebarViewState(persistedState: unknown): SidebarViewPer
       groupMode: "project",
       workspaceSort: "created",
       hostFilters: [],
+      hostTabOrder: [],
       projectFilters: [],
       labelFilter: emptyLabelFilter(),
     };
@@ -157,6 +163,7 @@ export function migrateSidebarViewState(persistedState: unknown): SidebarViewPer
       groupMode: legacyGroupMode,
       workspaceSort: "created",
       hostFilters: [],
+      hostTabOrder: [],
       projectFilters: [],
       labelFilter: emptyLabelFilter(),
     };
@@ -167,6 +174,7 @@ export function migrateSidebarViewState(persistedState: unknown): SidebarViewPer
     groupMode: readGroupMode(state.groupMode),
     workspaceSort: state.workspaceSort ?? "created",
     hostFilters: readHostFilters(state),
+    hostTabOrder: state.hostTabOrder ?? [],
     projectFilters: state.projectFilters ?? [],
     labelFilter: state.labelFilter
       ? normalizeSidebarLabelFilter(state.labelFilter)
@@ -206,11 +214,14 @@ export const useSidebarViewStore = create<SidebarViewStoreState>()(
       groupMode: "project",
       workspaceSort: "created",
       hostFilters: [],
+      hostTabOrder: [],
       projectFilters: [],
       labelFilter: emptyLabelFilter(),
       toggleBackground: () => set((state) => ({ showBackground: !state.showBackground })),
       setGroupMode: (mode) => set({ groupMode: mode }),
       setWorkspaceSort: (workspaceSort) => set({ workspaceSort }),
+      setHostTabOrder: (hostTabOrder) => set({ hostTabOrder }),
+      selectHostFilter: (serverId) => set({ hostFilters: [serverId] }),
       toggleHostFilter: (serverId) =>
         set((state) => ({ hostFilters: toggleFilterEntry(state.hostFilters, serverId) })),
       clearHostFilters: () => set({ hostFilters: [] }),
@@ -240,15 +251,19 @@ export const useSidebarViewStore = create<SidebarViewStoreState>()(
         }),
       reconcileHostFilters: (serverIds) =>
         set((state) => {
-          if (state.hostFilters.length === 0) {
+          if (state.hostFilters.length === 0 && state.hostTabOrder.length === 0) {
             return state;
           }
           const allowed = new Set(serverIds);
-          const next = state.hostFilters.filter((id) => allowed.has(id));
-          if (next.length === state.hostFilters.length) {
+          const hostFilters = state.hostFilters.filter((id) => allowed.has(id));
+          const hostTabOrder = state.hostTabOrder.filter((id) => allowed.has(id));
+          if (
+            hostFilters.length === state.hostFilters.length &&
+            hostTabOrder.length === state.hostTabOrder.length
+          ) {
             return state;
           }
-          return { hostFilters: next };
+          return { hostFilters, hostTabOrder };
         }),
     }),
     {
@@ -263,6 +278,7 @@ export const useSidebarViewStore = create<SidebarViewStoreState>()(
         groupMode: state.groupMode,
         workspaceSort: state.workspaceSort,
         hostFilters: state.hostFilters,
+        hostTabOrder: state.hostTabOrder,
         projectFilters: state.projectFilters,
         labelFilter: state.labelFilter,
       }),

@@ -1,0 +1,6 @@
+{
+  "id": "reply-suggestions",
+  "requirements": {
+    "paseo": ">=0.22.1 <0.23.0"
+  }
+}

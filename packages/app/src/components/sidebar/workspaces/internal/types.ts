@@ -21,7 +21,7 @@ import type { SidebarShortcutModel } from "@/utils/sidebar-shortcuts";
 export type WorkspaceRef = Pick<SidebarWorkspaceEntry, "serverId" | "workspaceId">;
 
 export type Fold =
-  | { kind: "pinned" | "workspaces" }
+  | { kind: "pinned" | "workspaces" | "otherProjects" }
   | { kind: "project"; viewKey: string }
   | { kind: "group"; key: string };
 
@@ -143,6 +143,8 @@ export interface SidebarProjectionInput {
   pinnedCollapsed: boolean;
   /** The Workspaces section is folded to its header, so none of its rows are reachable. */
   workspacesCollapsed: boolean;
+  otherProjectKeys?: ReadonlySet<string>;
+  collapsedOtherProjects?: boolean;
   collapsedProjectKeys: ReadonlySet<string>;
   collapsedWorkspaceGroupKeys: ReadonlySet<string>;
   t: TFunction;

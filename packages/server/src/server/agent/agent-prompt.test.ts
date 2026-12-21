@@ -8,6 +8,7 @@ import { createTestLogger } from "../../test-utils/test-logger.js";
 import { AgentManager } from "./agent-manager.js";
 import {
   AgentModeUnavailableError,
+  startAgentRun,
   sendPreparedPromptToAgent,
   waitForAgentRunStartWithTimeout,
 } from "./agent-prompt.js";
@@ -305,4 +306,37 @@ test("a provider's refusal of an unlisted session mode reaches delivery as Agent
     await agentManager.closeAgent(snapshot.id);
     rmSync(workdir, { recursive: true, force: true });
   }
+});
+
+test("a steer-only provider never starts or replaces a turn from an ordinary send", async () => {
+  const steerAgentRun = vi
+    .fn<AgentManager["steerAgentRun"]>()
+    .mockResolvedValueOnce({ status: "accepted" })
+    .mockResolvedValueOnce({ status: "unavailable" });
+  const agentManager = {
+    getAgent: vi.fn().mockReturnValue({ capabilities: { steerOnly: true } }),
+    tryRunOutOfBand: vi.fn().mockResolvedValue(false),
+    reloadStalePluginSession: vi.fn().mockResolvedValue(undefined),
+    reloadAgentSession: vi.fn(),
+    hasInFlightRun: vi.fn().mockReturnValue(true),
+    replaceAgentRun: vi.fn(),
+    steerOrReplaceActiveTurn: vi.fn(),
+    streamAgent: vi.fn(),
+    steerAgentRun,
+  };
+  const options = {
+    activeTurnBehavior: "interrupt" as const,
+    expectedTurnId: "turn-1",
+    replaceRunning: true,
+  };
+  await expect(
+    startAgentRun(agentManager, "one", "guide", createTestLogger(), options),
+  ).resolves.toEqual({ disposition: "steered" });
+  await expect(
+    startAgentRun(agentManager, "one", "stale", createTestLogger(), options),
+  ).rejects.toThrow("当前任务已结束或已切换");
+  expect(steerAgentRun).toHaveBeenLastCalledWith("one", "stale", undefined, "turn-1");
+  expect(agentManager.replaceAgentRun).not.toHaveBeenCalled();
+  expect(agentManager.steerOrReplaceActiveTurn).not.toHaveBeenCalled();
+  expect(agentManager.streamAgent).not.toHaveBeenCalled();
 });
